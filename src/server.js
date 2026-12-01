@@ -14,9 +14,9 @@ async function startServer() {
     console.log("Connexion PostgreSQL reussie !");
 
   // Demarrer le serveur Express
-  app.listen(PORT, () => {
+  app.listen(PORT, "0.0.0.0", () => {
     console.log(
-      `Lore Weaver fonctionne sur http://localhost:${PORT}`
+      `Lore Weaver fonctionne sur le port ${PORT}`
     );
   });
 
