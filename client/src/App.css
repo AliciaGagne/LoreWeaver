@@ -1,0 +1,35 @@
+
+#root {
+  min-height: 100vh;
+  text-align: center;
+}
+
+header {
+  padding: 50px 20px;
+  background-color: #242b3b;
+}
+
+h1 {
+  font-size: 3rem;
+  margin-bottom: 10px;
+}
+
+main {
+  max-width: 700px;
+  margin: 60px auto;
+  padding: 20px;
+}
+
+button {
+  background-color: #d4af71;
+  color: #101827;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:hover {
+  background-color: #e4c58b;
+}
