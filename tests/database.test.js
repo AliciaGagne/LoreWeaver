@@ -9,7 +9,8 @@ const databaseEnabled = process.env.TEST_DATABASE === "true";
 test(
   "La connexion PostgreSQL fonctionne",
   {
-    skip: !databaseEnabled
+    skip: !databaseEnabled,
+    timeout: 15000
   },
   async () => {
     // Importer la connexion seulement si le test est active

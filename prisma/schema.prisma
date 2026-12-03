@@ -1,8 +1,115 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+model evenement {
+  id_even        Int              @id @default(autoincrement())
+  id_univers     Int
+  id_lieu        Int?
+  nom_even       String           @db.VarChar(150)
+  desc_even      String?
+  hist_even      String?
+  date_fictive   String?          @db.VarChar(100)
+  ordre_chrono   Int?
+  lieu           lieu?            @relation(fields: [id_lieu], references: [id_lieu], onDelete: NoAction, onUpdate: NoAction)
+  univers        univers          @relation(fields: [id_univers], references: [id_univers], onDelete: NoAction, onUpdate: NoAction)
+  pers_evenement pers_evenement[]
+}
+
+model faction {
+  id_faction   Int            @id @default(autoincrement())
+  id_univers   Int
+  nom_faction  String         @db.VarChar(150)
+  desc_faction String?
+  hist_faction String?
+  univers      univers        @relation(fields: [id_univers], references: [id_univers], onDelete: NoAction, onUpdate: NoAction)
+  pers_faction pers_faction[]
+}
+
+model lieu {
+  id_lieu    Int         @id @default(autoincrement())
+  id_univers Int
+  nom_lieu   String      @db.VarChar(150)
+  desc_lieu  String?
+  hist_lieu  String?
+  evenement  evenement[]
+  univers    univers     @relation(fields: [id_univers], references: [id_univers], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model pers_evenement {
+  id_pers    Int
+  id_even    Int
+  role_even  String?    @db.VarChar(100)
+  evenement  evenement  @relation(fields: [id_even], references: [id_even], onDelete: Cascade, onUpdate: NoAction)
+  personnage personnage @relation(fields: [id_pers], references: [id_pers], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([id_pers, id_even])
+}
+
+model pers_faction {
+  id_pers      Int
+  id_faction   Int
+  role_faction String?    @db.VarChar(100)
+  faction      faction    @relation(fields: [id_faction], references: [id_faction], onDelete: Cascade, onUpdate: NoAction)
+  personnage   personnage @relation(fields: [id_pers], references: [id_pers], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([id_pers, id_faction])
+}
+
+model personnage {
+  id_pers                                      Int              @id @default(autoincrement())
+  id_univers                                   Int
+  nom_pers                                     String           @db.VarChar(150)
+  desc_pers                                    String?
+  hist_pers                                    String?
+  pers_evenement                               pers_evenement[]
+  pers_faction                                 pers_faction[]
+  univers                                      univers          @relation(fields: [id_univers], references: [id_univers], onDelete: NoAction, onUpdate: NoAction)
+  relation_relation_id_pers_cibleTopersonnage  relation[]       @relation("relation_id_pers_cibleTopersonnage")
+  relation_relation_id_pers_sourceTopersonnage relation[]       @relation("relation_id_pers_sourceTopersonnage")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model relation {
+  id_relation                                    Int        @id @default(autoincrement())
+  id_pers_source                                 Int
+  id_pers_cible                                  Int
+  type_relation                                  String     @db.VarChar(100)
+  descr_relation                                 String?
+  personnage_relation_id_pers_cibleTopersonnage  personnage @relation("relation_id_pers_cibleTopersonnage", fields: [id_pers_cible], references: [id_pers], onDelete: Cascade, onUpdate: NoAction)
+  personnage_relation_id_pers_sourceTopersonnage personnage @relation("relation_id_pers_sourceTopersonnage", fields: [id_pers_source], references: [id_pers], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id_pers_source, id_pers_cible, type_relation], map: "relation_unique")
+}
+
+model univers {
+  id_univers       Int          @id @default(autoincrement())
+  nom_univers      String       @db.VarChar(150)
+  desc_univers     String?
+  histoire_univers String?
+  est_public       Boolean      @default(false)
+  date_creation    DateTime     @default(now()) @db.Timestamptz(6)
+  id_user          Int
+  evenement        evenement[]
+  faction          faction[]
+  lieu             lieu[]
+  personnage       personnage[]
+  utilisateur      utilisateur  @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model utilisateur {
+  id_user       Int       @id @default(autoincrement())
+  nom_user      String    @db.VarChar(50)
+  email         String    @db.VarChar(255)
+  mdp_hash      String    @db.VarChar(255)
+  date_creation DateTime  @default(now()) @db.Timestamptz(6)
+  univers       univers[]
 }
