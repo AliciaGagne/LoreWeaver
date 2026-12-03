@@ -1,26 +1,47 @@
+
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Creation de l'application Express
 const app = express();
 
-// Localisation du dossier public
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Permet de recevoir des donnees JSON
+// Permettre a Express de lire les donnees JSON
 app.use(express.json());
 
-// Rend les fichiers HTML, CSS et JS accessibles
-app.use(express.static(path.join(__dirname, "../public")));
-
-// Route de verification de l'application
+// Route de verification du serveur
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",
     application: "Lore Weaver"
   });
 });
+
+// Servir React uniquement en production
+if (process.env.NODE_ENV === "production") {
+  const clientDist = path.join(
+    __dirname,
+    "../client/dist"
+  );
+
+  // Servir les fichiers compiles de React
+  app.use(express.static(clientDist));
+
+  // Retourner une erreur pour les routes API inconnues
+  app.use("/api", (req, res) => {
+    res.status(404).json({
+      error: "Route API introuvable"
+    });
+  });
+
+  // Laisser React gerer les routes frontend
+  app.get("/{*splat}", (req, res) => {
+    res.sendFile(
+      path.join(clientDist, "index.html")
+    );
+  });
+}
 
 export default app;

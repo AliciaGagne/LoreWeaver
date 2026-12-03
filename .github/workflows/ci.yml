@@ -30,9 +30,6 @@ jobs:
       - name: Générer Prisma Client
         run: npx prisma generate
 
-      - name: Executer les tests
-        run: npm test
-
       # FRONTEND REACT
 
       - name: Installer les dependances React
@@ -42,3 +39,8 @@ jobs:
       - name: Compiler React
         working-directory: client
         run: npm run build
+
+      # TESTS
+      
+      - name: Executer les tests
+        run: npm test
