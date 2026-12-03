@@ -5,9 +5,9 @@
   "description": "Application de creation et de gestion d'univers fictifs",
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "node --test",
+    "start": "tsx src/server.js",
+    "dev": "tsx --watch src/server.js",
+    "test": "tsx --test",
     "test:db": "tsx --test tests/database.test.js tests/prisma.test.js"
   },
   "dependencies": {

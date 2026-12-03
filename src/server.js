@@ -1,33 +1,46 @@
+
 import app from "./app.js";
-import pool from "./config/database.js";
+import prisma from "./config/prisma.js";
 
-// Port utilise par le serveur
 const PORT = process.env.PORT || 3000;
-
-// Demarrage de l'application
 
 async function startServer() {
   try {
-    // Verification de l'accessibilité de PostgreSQL
-    await pool.query("SELECT 1");
+    // Verifier que Prisma peut communiquer avec Neon
+    await prisma.$queryRaw`SELECT 1`;
 
-    console.log("Connexion PostgreSQL reussie !");
+    console.log("Connexion Prisma a PostgreSQL reussie !");
 
-  // Demarrer le serveur Express
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(
-      `Lore Weaver fonctionne sur le port ${PORT}`
+    const server = app.listen(PORT, "0.0.0.0", () => {
+      console.log(
+        `Lore Weaver fonctionne sur le port ${PORT}`
+      );
+    });
+
+    // Fermer proprement le serveur et Prisma
+    async function shutdown() {
+      console.log("Arret du serveur...");
+
+      server.close(async () => {
+        try {
+          await prisma.$disconnect();
+        } finally {
+          process.exit(0);
+        }
+      });
+    }
+
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+
+  } catch (error) {
+    console.error(
+      "Erreur de connexion Prisma :",
+      error
     );
-  });
 
-} catch (error) {
-  console.error (
-    "Erreur de connexion PostgreSQL :",
-    error.message
-  );
-
-  await pool.end();
-  process.exitCode = 1;
+    await prisma.$disconnect();
+    process.exitCode = 1;
   }
 }
 
