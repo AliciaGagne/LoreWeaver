@@ -1,11 +1,34 @@
-import { useState } from "react";
-import "./App.css";
+import { useState, useEffect } from 'react';
+import './App.css';
 
 function App() {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
+  const [serverStatus, setServerStatus] = useState('Vérification en cours...');
 
-  function commencer() {
-    setMessage("Bienvenue ! Votre aventure commence ici.");
+  useEffect(() => {
+    fetch('/api/health')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Erreur de connexion au serveur');
+        }
+
+        return response.json();
+      })
+      .then((data) => {
+        if (data.status === 'ok') {
+          setServerStatus('Serveur opérationnel');
+        } else {
+          setServerStatus('Serveur indisponible');
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        setServerStatus('Serveur inaccessible');
+      });
+  }, []);
+
+  function handleWelcomeClick() {
+    setMessage('Bienvenue dans Lore Weaver !');
   }
 
   return (
@@ -19,15 +42,19 @@ function App() {
         <h2>Bienvenue dans Lore Weaver</h2>
 
         <p>
-          Créez vos propres univers, personnages,
-          lieux et factions dans un seul endroit.
+          Créez vos propres univers, lieux et factions
+          dans un seul endroit.
         </p>
 
-        <button onClick={commencer}>
+        <button id="welcome-button" onClick={handleWelcomeClick}>
           Commencer
         </button>
 
-        <p>{message}</p>
+        <p id="message">{message}</p>
+
+        <p>
+          État du serveur : {serverStatus}
+        </p>
       </main>
     </>
   );
