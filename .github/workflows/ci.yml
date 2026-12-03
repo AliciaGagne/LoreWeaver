@@ -22,7 +22,9 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
-      - name: Installer les dependances
+      # BACKEND EXPRESS
+
+      - name: Installer les dependances backend
         run: npm ci
 
       - name: Générer Prisma Client
@@ -30,3 +32,13 @@ jobs:
 
       - name: Executer les tests
         run: npm test
+
+      # FRONTEND REACT
+
+      - name: Installer les dependances React
+        working-directory: client
+        run: npm ci
+
+      - name: Compiler React
+        working-directory: client
+        run: npm run build
