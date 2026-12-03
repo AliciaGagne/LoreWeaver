@@ -25,5 +25,8 @@ jobs:
       - name: Installer les dependances
         run: npm ci
 
+      - name: Générer Prisma Client
+        run: npx prisma generate
+
       - name: Executer les tests
         run: npm test
