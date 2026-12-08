@@ -33,3 +33,24 @@ button {
 button:hover {
   background-color: #e4c58b;
 }
+
+nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 25px;
+}
+
+nav a,
+main a {
+  color: #d4af71;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+nav a:hover,
+main a:hover {
+  color: #e4c58b;
+  text-decoration: underline;
+}
