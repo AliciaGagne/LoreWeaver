@@ -1,17 +1,19 @@
-
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import authRoutes from "./routes/auth.routes.js";
 
 const app = express();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Permettre a Express de lire les donnees JSON
+// Lire les donnees JSON envoyees par le frontend
 app.use(express.json());
 
-// Route de verification du serveur
+app.use("/api/auth", authRoutes);
+
+// Associer les routes d'authentification au chemin /api/authapp.use("/api/auth", authRoutes);
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",
