@@ -24,7 +24,7 @@ export function creerMiddlewareSession() {
   const store = new PgSession({
     conString: databaseUrl,
     tableName: "session",
-    createTableIfMissing: true,
+    createTableIfMissing: false,
     pruneSessionInterval: 60 * 15
   });
 
