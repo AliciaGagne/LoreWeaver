@@ -2,6 +2,7 @@
 import { Router } from "express";
 import argon2 from "argon2";
 
+import { authLimiter } from "../middlewares/authLimiter.js";
 import { createRegisterHandler } from "../controllers/auth.controller.js";
 import { createSessionHandlers } from "../controllers/session.controller.js";
 
@@ -62,7 +63,12 @@ router.post("/register", async (req, res, next) => {
 });
 
 // POST /api/auth/login
-router.post("/login", verifierSessionsActivees, login);
+router.post(
+    "/login",
+    verifierSessionsActivees,
+    authLimiter,
+    login
+);
 
 // GET /api/auth/me
 router.get("/me", verifierSessionsActivees, me);
