@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import authRoutes from "./routes/auth.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
+import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
 
 const app = express();
 
@@ -12,11 +13,16 @@ const __dirname = path.dirname(__filename);
 // Lecture des requetes JSON
 app.use(express.json({ limit: "16kb" }));
 
+// Protection CSRF des requetes de modification
+app.use(
+  "/api",
+  creerProtectionCSRF(process.env.CSRF_ALLOWED_ORIGINS ?? "")
+);
+
 // Configuration des sessions en developpement
 if (process.env.ENABLE_AUTH_SESSIONS === "true") {
 
-  // Necessaire derriere le proxy HTTPS de Render
-  // lorsque nous activerons les sessions en production.
+// Configure la confiance envers le proxy en production et initialise le middleware de gestion des sessions.
   if (process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
   }
