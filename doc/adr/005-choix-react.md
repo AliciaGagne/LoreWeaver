@@ -252,23 +252,19 @@ Comparativement à Vue.js, React propose également une architecture basée sur 
 deux technologies permettraient donc de répondre aux besoins fonctionnels de LoreWeaver.
 
 Cependant, je privilégie l'approche de React, qui permet de définir la structure et le comportement des composants à l'aide de
-JavaScript et de JSX. Son écosystème important et la disponibilité de nombreuses ressources d'apprentissage constituent également des
-avantages pour le développement individuel du projet.
+JavaScript et de JSX. La disponibilité de nombreuses ressources d'apprentissage constituent également des avantages pour le développement individuel du projet.
 
 L'adoption de React ne nécessite pas de remplacer les technologies backend déjà sélectionnées. Le serveur Express demeure responsable
 du traitement des requêtes, de l'application de la logique métier, de l'authentification et des interactions avec PostgreSQL à l'aide de
 Prisma. React est principalement responsable de la présentation des données et des interactions avec les utilisateurs.
 
-Il est donc possible de conserver les décisions architecturales précédemment établies tout en améliorant l'organisation et le
-fonctionnement de l'interface utilisateur.
-
 Bien que l'intégration de React nécessite un investissement initial en temps afin d'apprendre son fonctionnement et de réorganiser une
 partie du code existant, les bénéfices attendus en matière de réutilisation, de maintenabilité et de développement des interfaces
 dynamiques justifient cet investissement.
 
-Puisque LoreWeaver est développé individuellement et que de nouvelles fonctionnalités sont susceptibles d'être ajoutées, je considère
-que React offre un équilibre adapté entre la flexibilité, la simplicité de gestion des interfaces dynamiques et la capacité d'évolution
-de l'application.
+Pour accompagner React, j'ai choisi Vite comme outil de développement et de compilation. Vite permet de démarrer rapidement un serveur frontend, de visualiser les modifications pendant le développement et de générer les fichiers statiques nécessaires au déploiement sur Render. J'ai retenu cet outil pour sa simplicité de configuration et sa bonne intégration avec React, plutôt que d'utiliser une solution nécessitant une configuration plus importante, comme Webpack.
+
+Puisque Lore Weaver est développé individuellement et que de nouvelles fonctionnalités sont susceptibles d'être ajoutées, je considère que React offre un équilibre adapté entre la flexibilité, la simplicité de gestion des interfaces dynamiques et la capacité d'évolution de l'application. L'utilisation de Vite vient compléter ce choix en simplifiant la configuration de l'environnement de développement, en facilitant les tests des modifications apportées à l'interface et en permettant de générer les fichiers nécessaires au déploiement. Cette combinaison me semble donc particulièrement appropriée pour un projet individuel, puisqu'elle permet de limiter la complexité du développement tout en conservant une architecture évolutive.
 
 ## Conséquences
 
