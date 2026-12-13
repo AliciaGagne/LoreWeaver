@@ -2,18 +2,40 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import authRoutes from "./routes/auth.routes.js";
+import { creerMiddlewareSession } from "./config/session.js";
+import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
+import {
+  fournirJetonCSRF,
+  verifierJetonCSRF
+} from "./middlewares/csrfToken.js";
 
 const app = express();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Lire les donnees JSON envoyees par le frontend
-app.use(express.json());
+// Lecture des requetes JSON
+app.use(express.json({ limit: "16kb" }));
 
-app.use("/api/auth", authRoutes);
+// Protection CSRF des requetes de modification
+app.use(
+  "/api",
+  creerProtectionCSRF(process.env.CSRF_ALLOWED_ORIGINS ?? "")
+);
 
-// Associer les routes d'authentification au chemin /api/authapp.use("/api/auth", authRoutes);
+// Sessions et jetons CSRF
+if (process.env.ENABLE_AUTH_SESSIONS === "true") {
+  if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
+
+  app.use(creerMiddlewareSession());
+
+  app.get("/api/auth/csrf-token", fournirJetonCSRF);
+  app.use("/api", verifierJetonCSRF);
+}
+
+// Routes de l'API
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",
@@ -21,12 +43,12 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Servir React uniquement en production
+app.use("/api/auth", authRoutes);
+
+// Servir React en production
 if (process.env.NODE_ENV === "production") {
-  const clientDist = path.join(
-    __dirname,
-    "../client/dist"
-  );
+
+  const clientDist = path.join(__dirname, "../client/dist");
 
   // Servir les fichiers compiles de React
   app.use(express.static(clientDist));

@@ -1,0 +1,122 @@
+/* Conteneur de menu de profil */
+
+.profil-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* Bouton rond avec icone */
+
+.profile-bouton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 44px;
+    height: 44px;
+
+    border: 1px solid #d1d5db;
+    border-radius: 50%;
+
+    background-color: ffffff;
+    color: #374151;
+
+    cursor: pointer;
+    list-style: none;
+
+    transition: background-color 0.2s ease,
+                border-color 0.2s ease;
+}
+
+.profil-bouton::-webkit-details-marker {
+    display: none;
+}
+
+.profil-bouton:hover {
+    background-color: #f3f4f6;
+    border-color: #9ca3af;
+}
+
+.profil-bouton:focus-visible {
+    outline: 3px solid #818cf8;
+    outline-offset: 3px;
+}
+
+/* Menu deroulant */
+
+.profil-contenu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+
+    width: 230px;
+    padding: 16px;
+
+    background-color: #ffffff;
+    color: #1f2937;
+
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+    z-index: 100;
+}
+
+/* Informations de l'utilisateur */
+
+.profil-identite {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.profil-nom {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.profil-sous-titre {
+    font-size: 0.85rem;
+    color: #6b7280;
+}
+
+.profil-separateur {
+    border: none;
+    border-top: 1px solid #e5e7eb;
+    margin: 14px 0;
+}
+
+/* Bouton de deconnexion */
+
+.profil-deconnexion {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+
+    border: none;
+    border-radius: 8px;
+
+    background-color: transparent;
+    color: #374151;
+
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+.profil-deconnexion:hover {
+    background-color: #f3f4f6;
+}
+
+.profil-deconnexion:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.profil-error {
+    font-size: 0.85rem;
+    color: #b91c1c;
+    margin-top: 10px;
+}

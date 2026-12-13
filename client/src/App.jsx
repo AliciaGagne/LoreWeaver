@@ -1,4 +1,8 @@
+
 import { Routes, Route, Link } from "react-router";
+
+import { AuthProvider } from "./contexts/AuthContext.jsx";
+import NavigationAuth from "./components/NavigationAuth.jsx";
 
 import Accueil from "./pages/Accueil";
 import Inscription from "./pages/Inscription";
@@ -9,15 +13,15 @@ import "./App.css";
 
 function App() {
   return (
-    <>
+    <AuthProvider>
       <header>
         <h1>Lore Weaver</h1>
         <p>Donnez vie à vos univers fictifs.</p>
 
         <nav>
           <Link to="/">Accueil</Link>
-          <Link to="/inscription">Inscription</Link>
-          <Link to="/connexion">Connexion</Link>
+
+          <NavigationAuth />
         </nav>
       </header>
 
@@ -27,7 +31,7 @@ function App() {
         <Route path="/connexion" element={<Connexion />} />
         <Route path="*" element={<PageIntrouvable />} />
       </Routes>
-    </>
+    </AuthProvider>
   );
 }
 
