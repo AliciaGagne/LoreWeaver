@@ -4,6 +4,10 @@ import { fileURLToPath } from "node:url";
 import authRoutes from "./routes/auth.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
 import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
+import {
+  fournirJetonCSRF,
+  verifierJetonCSRF
+} from "./middlewares/csrfToken.js";
 
 const app = express();
 
@@ -19,15 +23,16 @@ app.use(
   creerProtectionCSRF(process.env.CSRF_ALLOWED_ORIGINS ?? "")
 );
 
-// Configuration des sessions en developpement
+// Sessions et jetons CSRF
 if (process.env.ENABLE_AUTH_SESSIONS === "true") {
-
-// Configure la confiance envers le proxy en production et initialise le middleware de gestion des sessions.
   if (process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
   }
 
   app.use(creerMiddlewareSession());
+
+  app.get("/api/auth/csrf-token", fournirJetonCSRF);
+  app.use("/api", verifierJetonCSRF);
 }
 
 // Routes de l'API
