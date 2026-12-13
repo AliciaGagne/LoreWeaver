@@ -1,59 +1,24 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { useAuth } from "../contexts/AuthContext.jsx";
 
-function Accueil() {
-  const [message, setMessage] = useState("");
-  const [etatServeur, setEtatServeur] = useState(
-    "Vérification du serveur..."
-  );
-
-  useEffect(() => {
-    async function verifierServeur() {
-      try {
-        const reponse = await fetch("/api/health");
-
-        if (!reponse.ok) {
-          throw new Error(`HTTP ${reponse.status}`);
-        }
-
-        const donnees = await reponse.json();
-
-        setEtatServeur(
-          `Connecté au serveur : ${donnees.application}`
-        );
-      } catch (erreur) {
-        console.error(erreur);
-        setEtatServeur("Connexion au serveur impossible");
-      }
-    }
-
-    verifierServeur();
-  }, []);
+export default function Accueil() {
+  const { utilisateur, chargement } = useAuth();
 
   return (
     <main>
-      <h2>Bienvenue dans Lore Weaver</h2>
+      <h2>Bienvenue sur Lore Weaver !</h2>
 
       <p>
-        Créez vos propres univers, personnages,
-        lieux et factions dans un seul endroit.
+        Créez et gérez vos univers fictifs, vos personnages,
+        vos lieux et vos factions.
       </p>
 
-      <button onClick={() =>
-        setMessage("Bienvenue ! Votre aventure commence ici.")
-      }>
-        Commencer
-      </button>
-
-      <p>{message}</p>
-
-      <p>
-        <Link to="/inscription">Créer un compte</Link>
-      </p>
-
-      <p>{etatServeur}</p>
+      {!chargement && !utilisateur && (
+        <div>
+          <p><Link to="/inscription">Créer un compte</Link></p>
+          <p><Link to="/connexion">Se connecter</Link></p>
+        </div>
+      )}
     </main>
   );
 }
-
-export default Accueil;

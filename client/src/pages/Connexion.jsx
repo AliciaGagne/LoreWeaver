@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { connecterUtilisateur } from "../services/auth.js";
+import { useAuth } from "../contexts/AuthContext.jsx";
 
 export default function Connexion() {
     const navigate = useNavigate();
+    const { actualiserUtilisateur } = useAuth();
     
     const [email, setEmail] = useState("");
     const [motDePasse, setMotDePasse] = useState("");
@@ -22,8 +24,11 @@ export default function Connexion() {
                 email: email.trim(),
                 password: motDePasse
             });
-        
-            //La session est maintenant créée par Express. Rediriger vers la page d'accueil
+
+            // Récupérer l'utilisateur associé à la nouvelle session.
+            await actualiserUtilisateur();
+
+            // Rediriger vers l'accueil.
             navigate("/", { replace: true });
 
         } catch (error) {
@@ -109,6 +114,6 @@ export default function Connexion() {
                 </Link>
             </p>
         </main>
-    )
+    );
 }
 
