@@ -109,8 +109,55 @@ export function createUniversHandlers({ getPrisma }) {
     }
   }
 
+  // GET /api/univers/:id
+  async function consulterUnivers(req, res, next) {
+    try {
+      const idUnivers = Number(req.params.id);
+
+      // Verifier que l'identifiant est un entier positif.
+      if (!Number.isSafeInteger(idUnivers) || idUnivers <= 0) {
+        return res.status(400).json({
+          error: "Identifiant d'univers invalide."
+        });
+      }
+
+      const prisma = await getPrisma();
+
+      const univers = await prisma.univers.findFirst({
+        where: {
+            id_univers: idUnivers,
+            OR: [
+                { id_user: req.session.userId },
+                { est_public: true }
+            ]
+        },
+        select: {
+          id_univers: true,
+          nom_univers: true,
+          desc_univers: true,
+          histoire_univers: true,
+          est_public: true,
+          date_creation: true
+        }
+      });
+
+      if (!univers) {
+        return res.status(404).json({
+          error: "Univers introuvable."
+        });
+      }
+
+      return res.status(200).json({ univers });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+
   return {
     listerUnivers,
-    creerUnivers
+    creerUnivers,
+    consulterUnivers
   };
 }

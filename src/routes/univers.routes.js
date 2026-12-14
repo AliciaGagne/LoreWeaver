@@ -21,16 +21,20 @@ async function getPrisma() {
 
 const {
   listerUnivers,
-  creerUnivers
+  creerUnivers,
+  consulterUnivers
 } = createUniversHandlers({ getPrisma });
 
 // Les routes nécessitent une session authentifiee.
 router.use(exigerAuthentification);
 
-// GET /api/univers
+// GET /api/univers - Lister les univers
 router.get("/", listerUnivers);
 
-// POST /api/univers
+// POST /api/univers - Créer un univers
 router.post("/", creerUnivers);
+
+// GET /api/univers/:id - Consulter un univers par son identifiant
+router.get("/:id", consulterUnivers);
 
 export default router;

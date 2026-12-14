@@ -161,3 +161,56 @@ test("Lister uniquement les univers du proprietaire", async () => {
   assert.deepEqual(filtreUtilise, { id_user: 5 });
   assert.equal(res.body.univers.length, 1);
 });
+
+
+test("La consultation autorise le proprietaire ou un univers public", async () => {
+  let filtreUtilise;
+
+  // Simulation de Prisma
+  const prisma = {
+    univers: {
+      async findFirst(options) {
+        // Conserver le filtre transmis par le controleur
+        filtreUtilise = options.where;
+
+        return {
+          id_univers: 2,
+          nom_univers: "Eldoria",
+          est_public: true
+        };
+      }
+    }
+  };
+
+  const { consulterUnivers } = createUniversHandlers({
+    getPrisma: async () => prisma
+  });
+
+  // Simulation d'une requete du compte 5
+  const req = {
+    params: {
+      id: "2"
+    },
+    session: {
+      userId: 5
+    }
+  };
+
+  const res = creerReponse();
+
+  await consulterUnivers(req, res, (error) => {
+    throw error;
+  });
+
+  // Verifier que le controleur utilise le bon filtre
+  assert.deepEqual(filtreUtilise, {
+    id_univers: 2,
+    OR: [
+      { id_user: 5 },
+      { est_public: true }
+    ]
+  });
+
+  // Verifier que la reponse est un succes
+  assert.equal(res.statusCode, 200);
+});

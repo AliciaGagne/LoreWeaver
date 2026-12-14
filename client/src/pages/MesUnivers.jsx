@@ -93,7 +93,11 @@ export default function MesUnivers() {
         <section aria-label="Liste de mes univers">
           {univers.map((monUnivers) => (
             <article key={monUnivers.id_univers}>
-              <h3>{monUnivers.nom_univers}</h3>
+              <h3>
+                 <Link to={`/univers/${monUnivers.id_univers}`}>
+                    {monUnivers.nom_univers}
+                </Link>
+              </h3>
 
               <p>
                 {monUnivers.desc_univers ||
