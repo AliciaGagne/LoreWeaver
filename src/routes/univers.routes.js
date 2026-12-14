@@ -22,7 +22,8 @@ async function getPrisma() {
 const {
   listerUnivers,
   creerUnivers,
-  consulterUnivers
+  consulterUnivers,
+  modifierUnivers
 } = createUniversHandlers({ getPrisma });
 
 // Les routes nécessitent une session authentifiee.
@@ -36,5 +37,8 @@ router.post("/", creerUnivers);
 
 // GET /api/univers/:id - Consulter un univers par son identifiant
 router.get("/:id", consulterUnivers);
+
+// PATCH /api/univers/:id - Modifier un univers
+router.patch("/:id", modifierUnivers);
 
 export default router;

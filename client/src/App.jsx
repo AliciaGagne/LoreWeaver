@@ -10,6 +10,7 @@ import PageIntrouvable from "./pages/PageIntrouvable";
 import MesUnivers from "./pages/MesUnivers";
 import CreerUnivers from "./pages/CreerUnivers";
 import DetailsUnivers from "./pages/DetailsUnivers.jsx";
+import ModifierUnivers from "./pages/ModifierUnivers.jsx";
 
 import "./App.css";
 
@@ -33,6 +34,7 @@ function App() {
         <Route path="/mes-univers" element={<MesUnivers />} />
         <Route path="/univers/creer" element={<CreerUnivers />} />
         <Route path="/univers/:id" element={<DetailsUnivers />} />
+        <Route path="/univers/:id/modifier" element={<ModifierUnivers />} />
         <Route path="*" element={<PageIntrouvable />} />
 
       </Routes>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
+import { obtenirUnivers } from "../services/univers.js";
 
 export default function DetailsUnivers() {
   // Recuperer l'identifiant dans l'URL.
@@ -37,7 +38,7 @@ export default function DetailsUnivers() {
           }
         );
 
-        const donnees = await reponse.json();
+        const donnees = await obtenirUnivers(id);
 
         if (!reponse.ok) {
           throw new Error(
@@ -100,13 +101,19 @@ export default function DetailsUnivers() {
 
       {!chargement && !erreur && univers && (
         <article>
-          <h2>{univers.nom_univers}</h2>
+            <h2>{univers.nom_univers}</h2>
 
-          <p>
-            {univers.est_public
-              ? "Univers public"
-              : "Univers privé"}
-          </p>
+            {univers.est_proprietaire && (
+                <p>
+                    <Link to={`/univers/${univers.id_univers}/modifier`}>
+                         Modifier l'univers
+                    </Link>
+                </p>
+            )}
+
+            <p>
+                {univers.est_public ? "Univers public" : "Univers privé"}
+            </p>
 
           <section>
             <h3>Description</h3>

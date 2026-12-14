@@ -41,3 +41,36 @@ export async function creerUnivers(formulaire) {
 
   return lireReponse(reponse);
 }
+
+
+export async function obtenirUnivers(id) {
+  const reponse = await fetch(
+    `/api/univers/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      credentials: "same-origin"
+    }
+  );
+
+  return lireReponse(reponse);
+}
+
+// PATCH /api/univers/:id
+export async function modifierUnivers(id, modifications) {
+  const jetonCSRF = await obtenirJetonCSRF();
+
+  const reponse = await fetch(
+    `/api/univers/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": jetonCSRF
+      },
+      body: JSON.stringify(modifications)
+    }
+  );
+
+  return lireReponse(reponse);
+}
