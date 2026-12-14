@@ -1,4 +1,4 @@
-# ADR-008 – Mise en place d'une corbeille avec suppression différée des univers
+# ADR-008 - Mise en place d'une corbeille avec suppression différée des univers
 
 - **Issue associée :** https://github.com/AliciaGagne/LoreWeaver/issues/16
 
