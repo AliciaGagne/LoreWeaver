@@ -30,10 +30,12 @@ export default function NavigationAuth() {
 
       // La session Express est maintenant detruite.
       navigate("/", { replace: true });
+
     } catch (error) {
       setErreurDeconnexion(
         error.message || "Impossible de se déconnecter."
       );
+
     } finally {
       setDeconnexionEnCours(false);
     }
@@ -50,62 +52,70 @@ export default function NavigationAuth() {
   return (
     <>
       {utilisateur ? (
-        <div className="profil-container">
-          <details className="profil-menu">
-            <summary
-              className="profil-bouton"
-              aria-label="Ouvrir le menu de profil"
-              title="Mon profil"
-            >
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+        <>
+          {/* Lien dans la barre de navigation */}
+          <Link to="/mes-univers">
+            Mes univers
+          </Link>
+
+          {/* Menu de profil utilisateur */}
+          <div className="profil-container">
+            <details className="profil-menu">
+              <summary
+                className="profil-bouton"
+                aria-label="Ouvrir le menu de profil"
+                title="Mon profil"
               >
-                <circle cx="12" cy="12" r="10" />
-                <circle cx="12" cy="8" r="3" />
-                <path d="M5.5 19a7 7 0 0 1 13 0" />
-              </svg>
-            </summary>
+                <svg
+                  width="26"
+                  height="26"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <circle cx="12" cy="8" r="3" />
+                  <path d="M5.5 19a7 7 0 0 1 13 0" />
+                </svg>
+              </summary>
 
-            <div className="profil-contenu">
-              <div className="profil-identite">
-                <span className="profil-nom">
-                  {utilisateur.nom_user}
-                </span>
+              <div className="profil-contenu">
+                <div className="profil-identite">
+                  <span className="profil-nom">
+                    {utilisateur.nom_user}
+                  </span>
 
-                <span className="profil-sous-titre">
-                  Compte connecté
-                </span>
+                  <span className="profil-sous-titre">
+                    Compte connecté
+                  </span>
+                </div>
+
+                <hr className="profil-separateur" />
+
+                <button
+                  type="button"
+                  className="profil-deconnexion"
+                  onClick={gererDeconnexion}
+                  disabled={deconnexionEnCours}
+                >
+                  {deconnexionEnCours
+                    ? "Déconnexion..."
+                    : "Déconnexion"}
+                </button>
+
+                {erreurDeconnexion && (
+                  <p role="alert" className="profil-erreur">
+                    {erreurDeconnexion}
+                  </p>
+                )}
               </div>
-
-              <hr className="profil-separateur" />
-
-              <button
-                type="button"
-                className="profil-deconnexion"
-                onClick={gererDeconnexion}
-                disabled={deconnexionEnCours}
-              >
-                {deconnexionEnCours
-                  ? "Déconnexion..."
-                  : "Déconnexion"}
-              </button>
-
-              {erreurDeconnexion && (
-                <p role="alert" className="profil-erreur">
-                  {erreurDeconnexion}
-                </p>
-              )}
-            </div>
-          </details>
-        </div>
+            </details>
+          </div>
+        </>
       ) : (
         <>
           <Link to="/inscription">Inscription</Link>
