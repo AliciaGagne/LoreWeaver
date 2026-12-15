@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
-import { obtenirUnivers } from "../services/univers.js";
+import {
+  obtenirUnivers,
+  archiverUnivers
+} from "../services/univers.js";
 
 export default function DetailsUnivers() {
   // Recuperer l'identifiant dans l'URL.
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const { utilisateur, chargement: chargementAuth } = useAuth();
 
   const [univers, setUnivers] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
+  const [archivageEnCours, setArchivageEnCours] = useState(false);
+  const [erreurArchivage, setErreurArchivage] = useState("");
 
   useEffect(() => {
+
     // Attendre la verification de la session.
     if (chargementAuth) return;
 
@@ -31,20 +38,7 @@ export default function DetailsUnivers() {
       setUnivers(null);
 
       try {
-        const reponse = await fetch(
-          `/api/univers/${encodeURIComponent(id)}`,
-          {
-            credentials: "same-origin"
-          }
-        );
-
         const donnees = await obtenirUnivers(id);
-
-        if (!reponse.ok) {
-          throw new Error(
-            donnees.error || "Impossible de charger cet univers."
-          );
-        }
 
         if (actif) {
           setUnivers(donnees.univers);
@@ -68,6 +62,38 @@ export default function DetailsUnivers() {
       actif = false;
     };
   }, [id, utilisateur, chargementAuth]);
+
+  async function gererArchivage() {
+        if (!univers?.est_proprietaire || archivageEnCours) {
+            return;
+        }
+
+        const confirmation = window.confirm(
+            "Voulez-vous archiver cet univers ? " +
+            "Vous pourrez le restaurer depuis la corbeille " +
+            "pendant les sept prochains jours."
+        );
+
+        if (!confirmation) {
+            return;
+        }
+
+        setArchivageEnCours(true);
+        setErreurArchivage("");
+
+        try {
+            await archiverUnivers(univers.id_univers);
+
+            // Retour à la liste des univers actifs.
+            navigate("/mes-univers");
+
+        } catch (error) {
+            setErreurArchivage(error.message);
+
+        } finally {
+            setArchivageEnCours(false);
+        }
+    }
 
   if (chargementAuth) {
     return (
@@ -103,13 +129,31 @@ export default function DetailsUnivers() {
         <article>
             <h2>{univers.nom_univers}</h2>
 
-            {univers.est_proprietaire && (
-                <p>
-                    <Link to={`/univers/${univers.id_univers}/modifier`}>
-                         Modifier l'univers
-                    </Link>
-                </p>
+            
+    {univers.est_proprietaire && (
+        <div>
+            <p>
+                <Link to={`/univers/${univers.id_univers}/modifier`}>
+                    Modifier l'univers
+                </Link>
+            </p>
+
+            <button
+                type="button"
+                onClick={gererArchivage}
+                disabled={archivageEnCours}
+            >
+            {archivageEnCours
+                ? "Archivage en cours..."
+                : "Archiver l'univers"}
+            </button>
+
+            {erreurArchivage && (
+                <p role="alert">{erreurArchivage}</p>
             )}
+        </div>
+    )}
+
 
             <p>
                 {univers.est_public ? "Univers public" : "Univers privé"}

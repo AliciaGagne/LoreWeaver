@@ -74,3 +74,49 @@ export async function modifierUnivers(id, modifications) {
 
   return lireReponse(reponse);
 }
+
+// POST /api/univers/:id/archiver
+export async function archiverUnivers(id) {
+  const jetonCSRF = await obtenirJetonCSRF();
+
+  const reponse = await fetch(
+    `/api/univers/${encodeURIComponent(id)}/archiver`,
+    {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "X-CSRF-Token": jetonCSRF
+      }
+    }
+  );
+
+  return lireReponse(reponse);
+}
+
+  // GET /api/univers/corbeille
+  export async function obtenirUniversArchives() {
+    const reponse = await fetch("/api/univers/corbeille", {
+      method: "GET",
+      credentials: "same-origin"
+    });
+
+    return lireReponse(reponse);
+  }
+
+  // POST /api/univers/:id/restaurer
+  export async function restaurerUnivers(id) {
+    const jetonCSRF = await obtenirJetonCSRF();
+
+    const reponse = await fetch(
+      `/api/univers/${encodeURIComponent(id)}/restaurer`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "X-CSRF-Token": jetonCSRF
+        }
+      }
+    );
+
+    return lireReponse(reponse);
+  }

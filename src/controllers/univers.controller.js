@@ -384,12 +384,61 @@ async function modifierUnivers(req, res, next) {
   }
 
 
+  // POST /api/univers/:id/restaurer
+  async function restaurerUnivers(req, res, next) {
+    try {
+      const idUnivers = Number(req.params.id);
+
+      if (!Number.isSafeInteger(idUnivers) || idUnivers <= 0) {
+        return res.status(400).json({
+          error: "Identifiant d'univers invalide."
+        });
+      }
+
+      const prisma = await getPrisma();
+
+      // Limite de restauration : sept jours.
+      const dateLimite = new Date(
+        Date.now() - 7 * 24 * 60 * 60 * 1000
+      );
+
+      const resultat = await prisma.univers.updateMany({
+        where: {
+          id_univers: idUnivers,
+          id_user: req.session.userId,
+          date_archivage: {
+            not: null,
+            gt: dateLimite
+          }
+        },
+        data: {
+          date_archivage: null
+        }
+      });
+
+      if (resultat.count === 0) {
+        return res.status(404).json({
+          error: "Univers introuvable ou restauration impossible."
+        });
+      }
+
+      return res.status(200).json({
+        message: "Univers restauré avec succès."
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+
   return {
     listerUnivers,
     creerUnivers,
     consulterUnivers,
     modifierUnivers,
     archiverUnivers,
-    listerUniversArchives
+    listerUniversArchives,
+    restaurerUnivers
   };
 }

@@ -645,3 +645,88 @@ test("listerUniversArchives retourne les univers archives du proprietaire", asyn
   assert.equal(res.body.univers.length, 1);
   assert.equal(res.body.univers[0].id_univers, 3);
 });
+
+
+
+test("restaurerUnivers restaure un univers archive du proprietaire", async () => {
+  let optionsUtilisees;
+
+  const prisma = {
+    univers: {
+      async updateMany(options) {
+        optionsUtilisees = options;
+        return { count: 1 };
+      }
+    }
+  };
+
+  const { restaurerUnivers } = createUniversHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    params: { id: "3" },
+    session: { userId: 5 }
+  };
+
+  const res = creerReponse();
+
+  await restaurerUnivers(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 200);
+
+  assert.equal(optionsUtilisees.where.id_univers, 3);
+  assert.equal(optionsUtilisees.where.id_user, 5);
+
+  assert.equal(
+    optionsUtilisees.where.date_archivage.not,
+    null
+  );
+
+  assert.ok(
+    optionsUtilisees.where.date_archivage.gt instanceof Date
+  );
+
+  assert.deepEqual(optionsUtilisees.data, {
+    date_archivage: null
+  });
+});
+
+
+test("restaurerUnivers refuse un univers non autorise", async () => {
+  let lectureEffectuee = false;
+
+  const prisma = {
+    univers: {
+      async updateMany(options) {
+        assert.equal(options.where.id_user, 8);
+        return { count: 0 };
+      },
+
+      async findUnique() {
+        lectureEffectuee = true;
+        return null;
+      }
+    }
+  };
+
+  const { restaurerUnivers } = createUniversHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    params: { id: "3" },
+    session: { userId: 8 }
+  };
+
+  const res = creerReponse();
+
+  await restaurerUnivers(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(lectureEffectuee, false);
+});

@@ -54,3 +54,16 @@ main a:hover {
   color: #e4c58b;
   text-decoration: underline;
 }
+
+.corbeille-liste {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.corbeille-carte {
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 1.25rem;
+}

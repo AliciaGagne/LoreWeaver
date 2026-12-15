@@ -11,6 +11,7 @@ import MesUnivers from "./pages/MesUnivers";
 import CreerUnivers from "./pages/CreerUnivers";
 import DetailsUnivers from "./pages/DetailsUnivers.jsx";
 import ModifierUnivers from "./pages/ModifierUnivers.jsx";
+import Corbeille from "./pages/Corbeille.jsx";
 
 import "./App.css";
 
@@ -35,6 +36,7 @@ function App() {
         <Route path="/univers/creer" element={<CreerUnivers />} />
         <Route path="/univers/:id" element={<DetailsUnivers />} />
         <Route path="/univers/:id/modifier" element={<ModifierUnivers />} />
+        <Route path="/corbeille" element={<Corbeille />} />
         <Route path="*" element={<PageIntrouvable />} />
 
       </Routes>

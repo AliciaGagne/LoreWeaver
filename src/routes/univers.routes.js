@@ -25,7 +25,8 @@ const {
   consulterUnivers,
   modifierUnivers,
   archiverUnivers,
-  listerUniversArchives
+  listerUniversArchives,
+  restaurerUnivers
 } = createUniversHandlers({ getPrisma });
 
 // Les routes nécessitent une session authentifiee.
@@ -37,6 +38,9 @@ router.get("/", listerUnivers);
 // POST /api/univers - Créer un univers
 router.post("/", creerUnivers);
 
+// GET /api/univers/corbeille - Consulter les univers archivés
+router.get("/corbeille", listerUniversArchives);
+
 // GET /api/univers/:id - Consulter un univers par son identifiant
 router.get("/:id", consulterUnivers);
 
@@ -46,7 +50,7 @@ router.patch("/:id", modifierUnivers);
 // POST /api/univers/:id/archiver - Archiver un univers
 router.post("/:id/archiver", archiverUnivers);
 
-// GET /api/univers/corbeille - Consulter les univers archivés
-router.get("/corbeille", listerUniversArchives);
+// POST /api/univers/:id/restaurer
+router.post("/:id/restaurer", restaurerUnivers);
 
 export default router;

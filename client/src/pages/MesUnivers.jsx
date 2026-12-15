@@ -116,6 +116,11 @@ export default function MesUnivers() {
               </p>
             </article>
           ))}
+          <p>
+            <Link to="/corbeille">
+                Consulter ma corbeille
+            </Link>
+          </p>
         </section>
       )}
     </main>
