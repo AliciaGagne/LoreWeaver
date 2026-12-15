@@ -96,6 +96,7 @@ model univers {
   histoire_univers String?
   est_public       Boolean      @default(false)
   date_creation    DateTime     @default(now()) @db.Timestamptz(6)
+  date_archivage   DateTime?    @db.Timestamptz(6)
   id_user          Int
   evenement        evenement[]
   faction          faction[]

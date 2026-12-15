@@ -1,4 +1,3 @@
-
 import { Routes, Route, Link } from "react-router";
 
 import { AuthProvider } from "./contexts/AuthContext.jsx";
@@ -8,6 +7,11 @@ import Accueil from "./pages/Accueil";
 import Inscription from "./pages/Inscription";
 import Connexion from "./pages/Connexion";
 import PageIntrouvable from "./pages/PageIntrouvable";
+import MesUnivers from "./pages/MesUnivers";
+import CreerUnivers from "./pages/CreerUnivers";
+import DetailsUnivers from "./pages/DetailsUnivers.jsx";
+import ModifierUnivers from "./pages/ModifierUnivers.jsx";
+import Corbeille from "./pages/Corbeille.jsx";
 
 import "./App.css";
 
@@ -20,7 +24,6 @@ function App() {
 
         <nav>
           <Link to="/">Accueil</Link>
-
           <NavigationAuth />
         </nav>
       </header>
@@ -29,7 +32,13 @@ function App() {
         <Route path="/" element={<Accueil />} />
         <Route path="/inscription" element={<Inscription />} />
         <Route path="/connexion" element={<Connexion />} />
+        <Route path="/mes-univers" element={<MesUnivers />} />
+        <Route path="/univers/creer" element={<CreerUnivers />} />
+        <Route path="/univers/:id" element={<DetailsUnivers />} />
+        <Route path="/univers/:id/modifier" element={<ModifierUnivers />} />
+        <Route path="/corbeille" element={<Corbeille />} />
         <Route path="*" element={<PageIntrouvable />} />
+
       </Routes>
     </AuthProvider>
   );

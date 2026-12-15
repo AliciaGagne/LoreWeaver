@@ -3,7 +3,7 @@ import { Link } from "react-router";
 function PageIntrouvable() {
   return (
     <main>
-      <h2>404 — Page introuvable</h2>
+      <h2>404 - Page introuvable</h2>
 
       <p>
         Cette page n'existe pas dans Lore Weaver.
