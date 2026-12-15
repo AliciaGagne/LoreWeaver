@@ -26,7 +26,8 @@ const {
   modifierUnivers,
   archiverUnivers,
   listerUniversArchives,
-  restaurerUnivers
+  restaurerUnivers,
+  supprimerUniversDefinitivement
 } = createUniversHandlers({ getPrisma });
 
 // Les routes nécessitent une session authentifiee.
@@ -50,7 +51,10 @@ router.patch("/:id", modifierUnivers);
 // POST /api/univers/:id/archiver - Archiver un univers
 router.post("/:id/archiver", archiverUnivers);
 
-// POST /api/univers/:id/restaurer
+// POST /api/univers/:id/restaurer - Restaurer un univers
 router.post("/:id/restaurer", restaurerUnivers);
+
+// DELETE /api/univers/:id/definitif - Supprimer un univers défifinitivement
+router.delete("/:id/definitif", supprimerUniversDefinitivement);
 
 export default router;

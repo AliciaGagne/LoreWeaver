@@ -67,3 +67,14 @@ main a:hover {
   border-radius: 8px;
   padding: 1.25rem;
 }
+
+/* Bouton de suppression définitive */
+
+.corbeille-bouton-danger {
+  border-color: #b45353;
+  color: #b45353;
+}
+
+.corbeille-bouton-danger:hover:not(:disabled) {
+  background: rgba(180, 83, 83, 0.12);
+}

@@ -4,7 +4,8 @@ import { Link } from "react-router";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import {
   obtenirUniversArchives,
-  restaurerUnivers
+  restaurerUnivers,
+  supprimerUniversDefinitivement
 } from "../services/univers.js";
 
 const SEPT_JOURS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,6 +17,7 @@ export default function Corbeille() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
   const [idRestauration, setIdRestauration] = useState(null);
+  const [idSuppression, setIdSuppression] = useState(null);
 
   useEffect(() => {
     if (chargementAuth) return;
@@ -58,7 +60,7 @@ export default function Corbeille() {
 
   // Restaurer un univers archivé.
   async function gererRestauration(id) {
-    if (idRestauration !== null) return;
+    if (idRestauration !== null || idSuppression !== null) return;
 
     setIdRestauration(id);
     setErreur("");
@@ -76,6 +78,40 @@ export default function Corbeille() {
       setErreur(error.message);
     } finally {
       setIdRestauration(null);
+    }
+  }
+
+  async function gererSuppression(id, nomUnivers) {
+    if (idSuppression !== null || idRestauration !== null) {
+        return;
+    }
+
+    const confirmation = window.confirm(
+        `Voulez-vous supprimer définitivement "${nomUnivers}" ?\n\n` +
+        "Cette action est irréversible. Toutes les données " +
+        "associées à cet univers seront supprimées."
+    );
+
+    if (!confirmation) {
+        return;
+    }
+
+    setIdSuppression(id);
+    setErreur("");
+
+    try {
+        await supprimerUniversDefinitivement(id);
+
+        // Retirer l'univers supprimé de la liste.
+        setUnivers((actuels) =>
+        actuels.filter((element) => element.id_univers !== id)
+        );
+
+    } catch (error) {
+        setErreur(error.message);
+
+    } finally {
+        setIdSuppression(null);
     }
   }
 
@@ -104,7 +140,7 @@ export default function Corbeille() {
       <h1>Corbeille</h1>
 
       <p>
-        Les univers archivés peuvent être restaurés pendant
+        Les univers supprimés peuvent être restaurés pendant
         sept jours.
       </p>
 
@@ -148,7 +184,7 @@ export default function Corbeille() {
                 <h2>{element.nom_univers}</h2>
 
                 <p className="corbeille-date">
-                  Archivé le{" "}
+                  Supprimé le{" "}
                   {dateArchivage.toLocaleDateString("fr-CA")}
                 </p>
 
@@ -163,7 +199,8 @@ export default function Corbeille() {
                   className="corbeille-bouton"
                   disabled={
                     estExpire ||
-                    idRestauration !== null
+                    idRestauration !== null ||
+                    idSuppression !== null
                   }
                   onClick={() =>
                     gererRestauration(element.id_univers)
@@ -173,6 +210,25 @@ export default function Corbeille() {
                     ? "Restauration en cours..."
                     : "Restaurer"}
                 </button>
+                <button
+                type="button"
+                className="corbeille-bouton corbeille-bouton-danger"
+                disabled={
+                    idSuppression !== null ||
+                    idRestauration !== null
+                }
+                onClick={() =>
+                    gererSuppression(
+                    element.id_univers,
+                    element.nom_univers
+                    )
+                }
+                >
+                {idSuppression === element.id_univers
+                    ? "Suppression en cours..."
+                    : "Supprimer définitivement"}
+                </button>
+
               </li>
             );
           })}

@@ -730,3 +730,96 @@ test("restaurerUnivers refuse un univers non autorise", async () => {
   assert.equal(res.statusCode, 404);
   assert.equal(lectureEffectuee, false);
 });
+
+
+test("supprimerUniversDefinitivement supprime un univers archive", async () => {
+  const operations = [];
+
+  const tx = {
+    univers: {
+      async findFirst(options) {
+        operations.push("verification");
+
+        assert.equal(options.where.id_univers, 3);
+        assert.equal(options.where.id_user, 5);
+        assert.deepEqual(
+          options.where.date_archivage,
+          { not: null }
+        );
+
+        return { id_univers: 3 };
+      },
+
+      async deleteMany(options) {
+        operations.push("univers");
+
+        assert.equal(options.where.id_user, 5);
+        assert.deepEqual(
+          options.where.date_archivage,
+          { not: null }
+        );
+
+        return { count: 1 };
+      }
+    },
+
+    evenement: {
+      async deleteMany() {
+        operations.push("evenement");
+      }
+    },
+
+    faction: {
+      async deleteMany() {
+        operations.push("faction");
+      }
+    },
+
+    lieu: {
+      async deleteMany() {
+        operations.push("lieu");
+      }
+    },
+
+    personnage: {
+      async deleteMany() {
+        operations.push("personnage");
+      }
+    }
+  };
+
+  const prisma = {
+    async $transaction(operation) {
+      return operation(tx);
+    }
+  };
+
+  const { supprimerUniversDefinitivement } =
+    createUniversHandlers({
+      getPrisma: async () => prisma
+    });
+
+  const req = {
+    params: { id: "3" },
+    session: { userId: 5 }
+  };
+
+  const res = creerReponse();
+
+  await supprimerUniversDefinitivement(
+    req,
+    res,
+    (error) => { throw error; }
+  );
+
+  assert.equal(res.statusCode, 200);
+
+  assert.deepEqual(operations, [
+    "verification",
+    "evenement",
+    "faction",
+    "lieu",
+    "personnage",
+    "univers"
+  ]);
+});

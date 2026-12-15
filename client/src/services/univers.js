@@ -120,3 +120,21 @@ export async function archiverUnivers(id) {
 
     return lireReponse(reponse);
   }
+
+  // DELETE /api/univers/:id/definitif
+  export async function supprimerUniversDefinitivement(id) {
+    const jetonCSRF = await obtenirJetonCSRF();
+
+    const reponse = await fetch(
+      `/api/univers/${encodeURIComponent(id)}/definitif`,
+      {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: {
+          "X-CSRF-Token": jetonCSRF
+        }
+      }
+    );
+
+    return lireReponse(reponse);
+  }

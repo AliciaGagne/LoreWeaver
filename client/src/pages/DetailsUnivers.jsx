@@ -69,7 +69,7 @@ export default function DetailsUnivers() {
         }
 
         const confirmation = window.confirm(
-            "Voulez-vous archiver cet univers ? " +
+            "Voulez-vous supprimer cet univers ? " +
             "Vous pourrez le restaurer depuis la corbeille " +
             "pendant les sept prochains jours."
         );
@@ -145,7 +145,7 @@ export default function DetailsUnivers() {
             >
             {archivageEnCours
                 ? "Archivage en cours..."
-                : "Archiver l'univers"}
+                : "Supprimer l'univers"}
             </button>
 
             {erreurArchivage && (

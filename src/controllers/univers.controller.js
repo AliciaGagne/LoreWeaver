@@ -432,6 +432,97 @@ async function modifierUnivers(req, res, next) {
   }
 
 
+  // DELETE /api/univers/:id/definitif
+  async function supprimerUniversDefinitivement(req, res, next) {
+    try {
+      const idUnivers = Number(req.params.id);
+
+      if (!Number.isSafeInteger(idUnivers) || idUnivers <= 0) {
+        return res.status(400).json({
+          error: "Identifiant d'univers invalide."
+        });
+      }
+
+      const prisma = await getPrisma();
+
+      const suppressionEffectuee = await prisma.$transaction(
+        async (tx) => {
+          // Vérifier que l'univers est archivé
+          // et appartient à l'utilisateur connecté.
+          const univers = await tx.univers.findFirst({
+            where: {
+              id_univers: idUnivers,
+              id_user: req.session.userId,
+              date_archivage: {
+                not: null
+              }
+            },
+            select: {
+              id_univers: true
+            }
+          });
+
+          if (!univers) {
+            return false;
+          }
+
+          // Supprimer d'abord les données dépendantes.
+          // Les tables de liaison sont supprimées
+          // automatiquement grâce aux relations Cascade.
+          await tx.evenement.deleteMany({
+            where: { id_univers: idUnivers }
+          });
+
+          await tx.faction.deleteMany({
+            where: { id_univers: idUnivers }
+          });
+
+          await tx.lieu.deleteMany({
+            where: { id_univers: idUnivers }
+          });
+
+          await tx.personnage.deleteMany({
+            where: { id_univers: idUnivers }
+          });
+
+          // Supprimer l'univers seulement s'il est
+          // toujours archivé et appartient au propriétaire.
+          const resultat = await tx.univers.deleteMany({
+            where: {
+              id_univers: idUnivers,
+              id_user: req.session.userId,
+              date_archivage: {
+                not: null
+              }
+            }
+          });
+
+          if (resultat.count !== 1) {
+            throw new Error(
+              "La suppression de l'univers n'a pas abouti."
+            );
+          }
+
+          return true;
+        }
+      );
+
+      if (!suppressionEffectuee) {
+        return res.status(404).json({
+          error: "Univers archivé introuvable."
+        });
+      }
+
+      return res.status(200).json({
+        message: "Univers supprimé définitivement."
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+
   return {
     listerUnivers,
     creerUnivers,
@@ -439,6 +530,7 @@ async function modifierUnivers(req, res, next) {
     modifierUnivers,
     archiverUnivers,
     listerUniversArchives,
-    restaurerUnivers
+    restaurerUnivers,
+    supprimerUniversDefinitivement
   };
 }
