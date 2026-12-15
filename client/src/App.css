@@ -78,3 +78,20 @@ main a:hover {
 .corbeille-bouton-danger:hover:not(:disabled) {
   background: rgba(180, 83, 83, 0.12);
 }
+
+.liste-lieux {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.carte-lieu {
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.carte-lieu h3 {
+  margin-top: 0;
+}

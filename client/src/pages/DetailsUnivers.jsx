@@ -6,6 +6,7 @@ import {
   obtenirUnivers,
   archiverUnivers
 } from "../services/univers.js";
+import ListeLieux from "../components/ListeLieux.jsx";
 
 export default function DetailsUnivers() {
   // Recuperer l'identifiant dans l'URL.
@@ -128,7 +129,6 @@ export default function DetailsUnivers() {
       {!chargement && !erreur && univers && (
         <article>
             <h2>{univers.nom_univers}</h2>
-
             
     {univers.est_proprietaire && (
         <div>
@@ -177,14 +177,28 @@ export default function DetailsUnivers() {
             </p>
           </section>
 
+          {univers.est_proprietaire && !univers.date_archivage && (
+            <p>
+             <Link to={`/univers/${univers.id_univers}/lieux/creer`}>
+                Ajouter un lieu
+              </Link>
+            </p>
+          )}
+
           <p>
             Créé le{" "}
             {new Date(
               univers.date_creation
             ).toLocaleDateString("fr-CA")}
           </p>
+
+          {univers.est_proprietaire && !univers.date_archivage && (
+            <ListeLieux idUnivers={univers.id_univers} />
+          )}
         </article>
       )}
+
     </main>
   );
+
 }
