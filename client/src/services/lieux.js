@@ -86,3 +86,20 @@ export async function modifierLieu(idLieu, modifications) {
 
   return lireReponse(reponse);
 }
+
+export async function supprimerLieu(idLieu) {
+  const jetonCSRF = await obtenirJetonCSRF();
+
+  const reponse = await fetch(
+    `/api/lieux/${encodeURIComponent(idLieu)}`,
+    {
+      method: "DELETE",
+      credentials: "same-origin",
+      headers: {
+        "X-CSRF-Token": jetonCSRF
+      }
+    }
+  );
+
+  return lireReponse(reponse);
+}

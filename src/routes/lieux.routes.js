@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -23,7 +22,8 @@ const {
   listerTousLieux,
   creerLieu,
   consulterLieu,
-  modifierLieu
+  modifierLieu,
+  supprimerLieu
 } = createLieuxHandlers({ getPrisma });
 
 // Routes dont l'URL commence par /api/univers
@@ -43,6 +43,7 @@ routesLieux.use(exigerAuthentification);
 routesLieux.get("/", listerTousLieux);
 routesLieux.get("/:idLieu", consulterLieu);
 routesLieux.patch("/:idLieu", modifierLieu);
+routesLieux.delete("/:idLieu", supprimerLieu);
 
 export {
   routesUniversLieux,

@@ -1,4 +1,3 @@
-
 export function createLieuxHandlers({ getPrisma }) {
 
   // GET /api/univers/:id/lieux
@@ -396,11 +395,54 @@ export function createLieuxHandlers({ getPrisma }) {
     }
   }
 
+  // DELETE /api/lieux/:idLieu
+async function supprimerLieu(req, res, next) {
+  try {
+    const idLieu = Number(req.params.idLieu);
+
+    if (!Number.isSafeInteger(idLieu) || idLieu <= 0) {
+      return res.status(400).json({
+        error: "Identifiant de lieu invalide."
+      });
+    }
+
+    const prisma = await getPrisma();
+
+    // Supprimer uniquement un lieu appartenant
+    // à un univers actif de l'utilisateur connecté.
+    const resultat = await prisma.lieu.deleteMany({
+      where: {
+        id_lieu: idLieu,
+        univers: {
+          is: {
+            id_user: req.session.userId,
+            date_archivage: null
+          }
+        }
+      }
+    });
+
+    if (resultat.count === 0) {
+      return res.status(404).json({
+        error: "Lieu introuvable."
+      });
+    }
+
+    return res.status(200).json({
+      message: "Lieu supprimé avec succès."
+    });
+
+  } catch (error) {
+    next(error);
+  }
+}
+
   return {
     listerLieux,
     listerTousLieux,
     creerLieu,
     consulterLieu,
-    modifierLieu
+    modifierLieu,
+    supprimerLieu
   };
 }

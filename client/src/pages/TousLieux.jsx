@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { listerTousLieux } from "../services/lieux.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 
 export default function TousLieux() {
   const { utilisateur, chargement: chargementAuth } = useAuth();
+  const location = useLocation();
+  const message = location.state?.message;
 
   const [lieux, setLieux] = useState([]);
   const [page, setPage] = useState(1);
   const [pageSuivante, setPageSuivante] = useState(false);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
+  
 
   useEffect(() => {
     if (chargementAuth) return;
@@ -69,6 +72,9 @@ export default function TousLieux() {
   return (
     <main>
       <h1>Tous mes lieux</h1>
+      {message && (
+        <p role="status">{message}</p>
+      )}
 
       <p>
         Retrouvez ici les lieux de tous vos univers actifs.
