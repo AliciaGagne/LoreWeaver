@@ -243,3 +243,103 @@ test("Refuser la creation dans un univers non autorise", async () => {
     date_archivage: null
   });
 });
+
+
+test("Consulter un lieu appartenant a un univers autorise", async () => {
+  let filtrePrisma;
+
+  const prisma = {
+    lieu: {
+      async findFirst(options) {
+        filtrePrisma = options.where;
+
+        return {
+          id_lieu: 7,
+          id_univers: 2,
+          nom_lieu: "Forêt des Murmures",
+          desc_lieu: "Une forêt mystérieuse.",
+          hist_lieu: "Une histoire ancienne.",
+          univers: {
+            nom_univers: "Eldoria"
+          }
+        };
+      }
+    }
+  };
+
+  const { consulterLieu } = createLieuxHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    params: {
+      id: "2",
+      idLieu: "7"
+    },
+    session: {
+      userId: 5
+    }
+  };
+
+  const res = creerReponse();
+
+  await consulterLieu(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 200);
+
+  assert.equal(
+    res.body.lieu.nom_lieu,
+    "Forêt des Murmures"
+  );
+
+  assert.deepEqual(filtrePrisma, {
+    id_lieu: 7,
+    id_univers: 2,
+    univers: {
+      is: {
+        id_user: 5,
+        date_archivage: null
+      }
+    }
+  });
+});
+
+
+test("Refuser un lieu inexistant ou non autorise", async () => {
+  const prisma = {
+    lieu: {
+      async findFirst() {
+        return null;
+      }
+    }
+  };
+
+  const { consulterLieu } = createLieuxHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    params: {
+      id: "2",
+      idLieu: "999"
+    },
+    session: {
+      userId: 5
+    }
+  };
+
+  const res = creerReponse();
+
+  await consulterLieu(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 404);
+
+  assert.equal(
+    res.body.error,
+    "Lieu introuvable."
+  );
+});

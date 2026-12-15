@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -8,9 +9,7 @@ import {
   createLieuxHandlers
 } from "../controllers/lieux.controller.js";
 
-const router = Router();
-
-// Importation différée de Prisma.
+// Importation differee de Prisma.
 async function getPrisma() {
   const { default: prisma } = await import(
     "../config/prisma.js"
@@ -21,16 +20,31 @@ async function getPrisma() {
 
 const {
   listerLieux,
-  creerLieu
+  listerTousLieux,
+  creerLieu,
+  consulterLieu,
+  modifierLieu
 } = createLieuxHandlers({ getPrisma });
 
-// Toutes les routes nécessitent une connexion.
-router.use(exigerAuthentification);
+// Routes dont l'URL commence par /api/univers
+const routesUniversLieux = Router();
 
-// GET /api/univers/:id/lieux
-router.get("/:id/lieux", listerLieux);
+routesUniversLieux.use(exigerAuthentification);
 
-// POST /api/univers/:id/lieux
-router.post("/:id/lieux", creerLieu);
+routesUniversLieux.get("/:id/lieux", listerLieux);
+routesUniversLieux.post("/:id/lieux", creerLieu);
+routesUniversLieux.get("/:id/lieux/:idLieu", consulterLieu);
 
-export default router;
+// Routes dont l'URL commence par /api/lieux
+const routesLieux = Router();
+
+routesLieux.use(exigerAuthentification);
+
+routesLieux.get("/", listerTousLieux);
+routesLieux.get("/:idLieu", consulterLieu);
+routesLieux.patch("/:idLieu", modifierLieu);
+
+export {
+  routesUniversLieux,
+  routesLieux
+};

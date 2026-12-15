@@ -138,3 +138,19 @@ export async function archiverUnivers(id) {
 
     return lireReponse(reponse);
   }
+
+export async function listerUnivers() {
+  const reponse = await fetch("/api/univers", {
+    credentials: "same-origin"
+  });
+
+  const donnees = await reponse.json().catch(() => null);
+
+  if (!reponse.ok) {
+    throw new Error(
+      donnees?.error ?? "Impossible de récupérer les univers."
+    );
+  }
+
+  return donnees;
+}

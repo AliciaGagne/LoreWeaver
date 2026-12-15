@@ -169,21 +169,13 @@ export default function DetailsUnivers() {
           </section>
 
           <section>
-            <h3>Histoire de l'univers</h3>
+            <h3>Histoire</h3>
 
             <p>
               {univers.histoire_univers ||
                 "Aucune histoire renseignée pour cet univers."}
             </p>
           </section>
-
-          {univers.est_proprietaire && !univers.date_archivage && (
-            <p>
-             <Link to={`/univers/${univers.id_univers}/lieux/creer`}>
-                Ajouter un lieu
-              </Link>
-            </p>
-          )}
 
           <p>
             Créé le{" "}
@@ -195,6 +187,7 @@ export default function DetailsUnivers() {
           {univers.est_proprietaire && !univers.date_archivage && (
             <ListeLieux idUnivers={univers.id_univers} />
           )}
+
         </article>
       )}
 

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
+
 import { listerLieux } from "../services/lieux.js";
+
+const NOMBRE_APERCU = 3;
 
 export default function ListeLieux({ idUnivers }) {
   const [lieux, setLieux] = useState([]);
@@ -7,7 +11,7 @@ export default function ListeLieux({ idUnivers }) {
   const [erreur, setErreur] = useState("");
 
   useEffect(() => {
-    let ignorerResultat = false;
+    let actif = true;
 
     async function chargerLieux() {
       setChargement(true);
@@ -16,15 +20,15 @@ export default function ListeLieux({ idUnivers }) {
       try {
         const donnees = await listerLieux(idUnivers);
 
-        if (!ignorerResultat) {
+        if (actif) {
           setLieux(donnees.lieux);
         }
       } catch (error) {
-        if (!ignorerResultat) {
+        if (actif) {
           setErreur(error.message);
         }
       } finally {
-        if (!ignorerResultat) {
+        if (actif) {
           setChargement(false);
         }
       }
@@ -33,7 +37,7 @@ export default function ListeLieux({ idUnivers }) {
     chargerLieux();
 
     return () => {
-      ignorerResultat = true;
+      actif = false;
     };
   }, [idUnivers]);
 
@@ -45,31 +49,59 @@ export default function ListeLieux({ idUnivers }) {
     return <p role="alert">Erreur : {erreur}</p>;
   }
 
+  const nombreLieux = lieux.length;
+  const lieuxApercu = lieux.slice(0, NOMBRE_APERCU);
+  const nombreRestants = Math.max(
+    0,
+    nombreLieux - NOMBRE_APERCU
+  );
+
   return (
-    <section aria-labelledby="titre-lieux">
-      <h2 id="titre-lieux">Lieux de cet univers</h2>
+    <section
+      className="apercu-elements"
+      aria-labelledby="titre-lieux"
+    >
+      <div className="apercu-entete">
+        <h3 id="titre-lieux">Lieux</h3>
 
-      {lieux.length === 0 ? (
-        <p>Aucun lieu n'a encore été créé.</p>
+        <span>
+          {nombreLieux} lieu{nombreLieux > 1 ? "x" : ""}
+        </span>
+      </div>
+
+      {nombreLieux === 0 ? (
+        <p>Aucun lieu dans cet univers.</p>
       ) : (
-        <ul className="liste-lieux">
-          {lieux.map((lieu) => (
-            <li key={lieu.id_lieu} className="carte-lieu">
-              <h3>{lieu.nom_lieu}</h3>
+        <>
+          <ul className="apercu-liste">
+            {lieuxApercu.map((lieu) => (
+              <li key={lieu.id_lieu}>
+                <Link to={`/lieux/${lieu.id_lieu}`}>
+                    {lieu.nom_lieu}
+                </Link>
+              </li>
+            ))}
+          </ul>
 
-              {lieu.desc_lieu && (
-                <p>{lieu.desc_lieu}</p>
-              )}
-
-              {lieu.hist_lieu && (
-                <p>
-                  <strong>Histoire :</strong> {lieu.hist_lieu}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
+          {nombreRestants > 0 && (
+            <p className="apercu-restants">
+              Et {nombreRestants} autre
+              {nombreRestants > 1 ? "s" : ""} lieu
+              {nombreRestants > 1 ? "x" : ""}...
+            </p>
+          )}
+        </>
       )}
+
+      <div className="apercu-actions">
+        <Link to={`/lieux?univers=${idUnivers}`}>
+          Voir mes lieux
+        </Link>
+
+        <Link to="/lieux/creer">
+          Ajouter un lieu
+        </Link>
+      </div>
     </section>
   );
 }

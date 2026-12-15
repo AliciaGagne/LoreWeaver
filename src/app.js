@@ -3,7 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import authRoutes from "./routes/auth.routes.js";
 import universRoutes from "./routes/univers.routes.js";
-import lieuxRoutes from "./routes/lieux.routes.js";
+import {
+  routesUniversLieux,
+  routesLieux
+} from "./routes/lieux.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
 import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
 import {
@@ -47,7 +50,8 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/univers", universRoutes);
-app.use("/api/univers", lieuxRoutes);
+app.use("/api/univers", routesUniversLieux);
+app.use("/api/lieux", routesLieux);
 
 // Servir React en production
 if (process.env.NODE_ENV === "production") {

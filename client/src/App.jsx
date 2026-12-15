@@ -13,6 +13,9 @@ import DetailsUnivers from "./pages/DetailsUnivers.jsx";
 import ModifierUnivers from "./pages/ModifierUnivers.jsx";
 import Corbeille from "./pages/Corbeille.jsx";
 import CreerLieu from "./pages/CreerLieu.jsx";
+import TousLieux from "./pages/TousLieux.jsx";
+import DetailsLieu from "./pages/DetailsLieu.jsx";
+import ModifierLieu from "./pages/ModifierLieu.jsx";
 
 import "./App.css";
 
@@ -38,7 +41,10 @@ function App() {
         <Route path="/univers/:id" element={<DetailsUnivers />} />
         <Route path="/univers/:id/modifier" element={<ModifierUnivers />} />
         <Route path="/corbeille" element={<Corbeille />} />
-        <Route path="/univers/:id/lieux/creer"element={<CreerLieu />}/> 
+        <Route path="/lieux/creer" element={<CreerLieu />}/>        
+        <Route path="/lieux" element={<TousLieux />} />
+        <Route path="/lieux/:idLieu" element={<DetailsLieu />} />
+        <Route path="/lieux/:idLieu/modifier" element={<ModifierLieu />} />
         <Route path="*" element={<PageIntrouvable />} />
 
       </Routes>

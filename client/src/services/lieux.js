@@ -45,3 +45,44 @@ export async function listerLieux(idUnivers) {
 
   return lireReponse(reponse);
 }
+
+export async function listerTousLieux(page = 1) {
+  const reponse = await fetch(
+    `/api/lieux?page=${encodeURIComponent(page)}`,
+    {
+      credentials: "same-origin"
+    }
+  );
+
+  return lireReponse(reponse);
+}
+
+export async function obtenirLieu(idLieu) {
+  const reponse = await fetch(
+    `/api/lieux/${encodeURIComponent(idLieu)}`,
+    {
+      credentials: "same-origin"
+    }
+  );
+
+  return lireReponse(reponse);
+}
+
+export async function modifierLieu(idLieu, modifications) {
+  const jetonCSRF = await obtenirJetonCSRF();
+
+  const reponse = await fetch(
+    `/api/lieux/${encodeURIComponent(idLieu)}`,
+    {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": jetonCSRF
+      },
+      body: JSON.stringify(modifications)
+    }
+  );
+
+  return lireReponse(reponse);
+}

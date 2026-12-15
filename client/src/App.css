@@ -95,3 +95,51 @@ main a:hover {
 .carte-lieu h3 {
   margin-top: 0;
 }
+
+/* Aperçu compact des éléments d'un univers */
+
+.apercu-elements {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+}
+
+.apercu-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.apercu-entete h3 {
+  margin: 0;
+}
+
+.apercu-liste {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+
+.apercu-liste li {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.apercu-liste li:last-child {
+  border-bottom: none;
+}
+
+.apercu-restants {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+.apercu-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1rem;
+}

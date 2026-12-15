@@ -1,20 +1,20 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { creerLieu } from "../services/lieux.js";
+import { listerUnivers } from "../services/univers.js";
 
 export default function CreerLieu() {
-  // L'identifiant de l'univers provient de l'URL.
-  const { id } = useParams();
   const navigate = useNavigate();
+  const { utilisateur, chargement: chargementAuth } = useAuth();
 
-  const {
-    utilisateur,
-    chargement: chargementAuth
-  } = useAuth();
+  // Univers disponibles.
+  const [univers, setUnivers] = useState([]);
+  const [idUnivers, setIdUnivers] = useState("");
+  const [chargementUnivers, setChargementUnivers] = useState(true);
 
-  // Informations du nouveau lieu.
+  // Champs du formulaire.
   const [nomLieu, setNomLieu] = useState("");
   const [description, setDescription] = useState("");
   const [histoire, setHistoire] = useState("");
@@ -23,6 +23,56 @@ export default function CreerLieu() {
   const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState("");
 
+  // Charger les univers actifs de l'utilisateur.
+  useEffect(() => {
+    if (chargementAuth) return;
+
+    if (!utilisateur) {
+      setUnivers([]);
+      setChargementUnivers(false);
+      return;
+    }
+
+    let actif = true;
+
+    async function chargerUnivers() {
+      setChargementUnivers(true);
+      setErreur("");
+
+      try {
+        const donnees = await listerUnivers();
+
+        // Adapter cette propriété si la réponse de
+        // GET /api/univers utilise un autre nom.
+        const liste = donnees.univers;
+
+        if (!Array.isArray(liste)) {
+          throw new Error(
+            "Format de la liste des univers inattendu."
+          );
+        }
+
+        if (actif) {
+          setUnivers(liste);
+        }
+      } catch (error) {
+        if (actif) {
+          setErreur(error.message);
+        }
+      } finally {
+        if (actif) {
+          setChargementUnivers(false);
+        }
+      }
+    }
+
+    chargerUnivers();
+
+    return () => {
+      actif = false;
+    };
+  }, [utilisateur, chargementAuth]);
+
   async function gererSoumission(event) {
     event.preventDefault();
 
@@ -30,7 +80,15 @@ export default function CreerLieu() {
 
     setErreur("");
 
-    // Validation avant l'envoi.
+    // Vérifier l'univers sélectionné.
+    const id = Number(idUnivers);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      setErreur("Veuillez sélectionner un univers.");
+      return;
+    }
+
+    // Vérifier le nom du lieu.
     if (
       nomLieu.trim().length === 0 ||
       nomLieu.trim().length > 150
@@ -44,20 +102,17 @@ export default function CreerLieu() {
     setEnregistrement(true);
 
     try {
-      const formulaire = {
+      await creerLieu(id, {
         nom_lieu: nomLieu.trim(),
         desc_lieu: description.trim() || null,
         hist_lieu: histoire.trim() || null
-      };
+      });
 
-      await creerLieu(id, formulaire);
-
-      // Retourner aux détails de l'univers.
-      navigate(`/univers/${id}`);
+      // Retour à la gestion centralisée des lieux.
+      navigate("/lieux");
 
     } catch (error) {
       setErreur(error.message);
-
     } finally {
       setEnregistrement(false);
     }
@@ -86,12 +141,39 @@ export default function CreerLieu() {
       <h1>Créer un lieu</h1>
 
       <p>
-        <Link to={`/univers/${id}`}>
-          Retour à l'univers
-        </Link>
+        <Link to="/lieux">Retour à mes lieux</Link>
       </p>
 
       <form onSubmit={gererSoumission}>
+        <div>
+          <label htmlFor="univers-lieu">
+            Univers *
+          </label>
+
+          <select
+            id="univers-lieu"
+            value={idUnivers}
+            onChange={(event) =>
+              setIdUnivers(event.target.value)
+            }
+            required
+            disabled={chargementUnivers}
+          >
+            <option value="">
+              Sélectionner un univers
+            </option>
+
+            {univers.map((element) => (
+              <option
+                key={element.id_univers}
+                value={element.id_univers}
+              >
+                {element.nom_univers}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div>
           <label htmlFor="nom-lieu">
             Nom du lieu *
@@ -140,12 +222,27 @@ export default function CreerLieu() {
         </div>
 
         {erreur && (
-          <p role="alert">{erreur}</p>
+          <p role="alert">Erreur : {erreur}</p>
+        )}
+
+        {!chargementUnivers && univers.length === 0 && !erreur && (
+          <p>
+            Vous devez créer un univers avant
+            de pouvoir y ajouter des lieux.
+            {" "}
+            <Link to="/univers/creer">
+              Créer un univers
+            </Link>
+          </p>
         )}
 
         <button
           type="submit"
-          disabled={enregistrement}
+          disabled={
+            enregistrement ||
+            chargementUnivers ||
+            univers.length === 0
+          }
         >
           {enregistrement
             ? "Création en cours..."
