@@ -7,7 +7,8 @@ export function createUniversHandlers({ getPrisma }) {
 
       const univers = await prisma.univers.findMany({
         where: {
-          id_user: req.session.userId
+          id_user: req.session.userId,
+          date_archivage: null
         },
         orderBy: {
           date_creation: "desc"
@@ -129,7 +130,10 @@ export function createUniversHandlers({ getPrisma }) {
           id_univers: idUnivers,
           OR: [
             { id_user: req.session.userId },
-            { est_public: true }
+            {
+              est_public: true,
+              date_archivage: null
+            }
           ]
         },
         select: {
@@ -297,10 +301,95 @@ async function modifierUnivers(req, res, next) {
 }
 
 
+  // POST /api/univers/:id/archiver
+  async function archiverUnivers(req, res, next) {
+    try {
+      // 1. Valider l'identifiant de l'univers
+      const idUnivers = Number(req.params.id);
+
+      if (!Number.isSafeInteger(idUnivers) || idUnivers <= 0) {
+        return res.status(400).json({
+          error: "Identifiant d'univers invalide."
+        });
+      }
+
+      // 2. Préparer la date d'archivage
+      const dateArchivage = new Date();
+
+      // 3. Accéder à Prisma
+      const prisma = await getPrisma();
+
+      // 4. Archiver uniquement un univers appartenant
+      // à l'utilisateur et qui n'est pas déjà archivé.
+      const resultat = await prisma.univers.updateMany({
+        where: {
+          id_univers: idUnivers,
+          id_user: req.session.userId,
+          date_archivage: null
+        },
+        data: {
+          date_archivage: dateArchivage
+        }
+      });
+
+      // 5. Vérifier si un univers a été modifié
+      if (resultat.count === 0) {
+        return res.status(404).json({
+          error: "Univers introuvable ou déjà archivé."
+        });
+      }
+
+      // 6. Confirmer l'archivage
+      return res.status(200).json({
+        message: "Univers archivé avec succès.",
+        date_archivage: dateArchivage
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+
+  // GET /api/univers/corbeille
+  async function listerUniversArchives(req, res, next) {
+    try {
+      const prisma = await getPrisma();
+
+      // Récupérer les univers archivés du propriétaire.
+      const univers = await prisma.univers.findMany({
+        where: {
+          id_user: req.session.userId,
+          date_archivage: {
+            not: null
+          }
+        },
+        orderBy: {
+          date_archivage: "desc"
+        },
+        select: {
+          id_univers: true,
+          nom_univers: true,
+          desc_univers: true,
+          est_public: true,
+          date_archivage: true
+        }
+      });
+
+      return res.status(200).json({ univers });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+
   return {
     listerUnivers,
     creerUnivers,
     consulterUnivers,
-    modifierUnivers
+    modifierUnivers,
+    archiverUnivers,
+    listerUniversArchives
   };
 }

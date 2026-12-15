@@ -124,7 +124,7 @@ test("Le proprietaire provient de la session", async () => {
   assert.equal(donneesEnregistrees.id_user, 5);
 });
 
-test("Lister uniquement les univers du proprietaire", async () => {
+test("Lister uniquement les univers actifs du proprietaire", async () => {
   let filtreUtilise;
 
   const prisma = {
@@ -158,7 +158,10 @@ test("Lister uniquement les univers du proprietaire", async () => {
   });
 
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(filtreUtilise, { id_user: 5 });
+  assert.deepEqual(filtreUtilise, {
+    id_user: 5,
+    date_archivage: null
+  });
   assert.equal(res.body.univers.length, 1);
 });
 
@@ -207,7 +210,10 @@ test("La consultation autorise le proprietaire ou un univers public", async () =
     id_univers: 2,
     OR: [
       { id_user: 5 },
-      { est_public: true }
+      {
+        est_public: true,
+        date_archivage: null
+      }
     ]
   });
 
@@ -496,4 +502,146 @@ test("consulterUnivers indique false pour un autre utilisateur", async () => {
     res.body.univers.est_public,
     true
   );
+});
+
+
+test("archiverUnivers archive un univers appartenant au proprietaire", async () => {
+  let optionsUtilisees;
+
+  const prisma = {
+    univers: {
+      async updateMany(options) {
+        optionsUtilisees = options;
+        return { count: 1 };
+      }
+    }
+  };
+
+  const { archiverUnivers } = createUniversHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    params: { id: "2" },
+    session: { userId: 5 }
+  };
+
+  const res = creerReponse();
+
+  await archiverUnivers(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 200);
+
+  assert.deepEqual(optionsUtilisees.where, {
+    id_univers: 2,
+    id_user: 5,
+    date_archivage: null
+  });
+
+  assert.ok(
+    optionsUtilisees.data.date_archivage instanceof Date
+  );
+});
+
+
+test("archiverUnivers refuse un univers qui n'appartient pas au proprietaire", async () => {
+  const prisma = {
+    univers: {
+      async updateMany() {
+        return { count: 0 };
+      }
+    }
+  };
+
+  const { archiverUnivers } = createUniversHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    params: { id: "2" },
+    session: { userId: 8 }
+  };
+
+  const res = creerReponse();
+
+  await archiverUnivers(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 404);
+});
+
+
+test("archiverUnivers refuse un identifiant invalide", async () => {
+  let prismaAppele = false;
+
+  const { archiverUnivers } = createUniversHandlers({
+    getPrisma: async () => {
+      prismaAppele = true;
+      return {};
+    }
+  });
+
+  const req = {
+    params: { id: "abc" },
+    session: { userId: 5 }
+  };
+
+  const res = creerReponse();
+
+  await archiverUnivers(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(prismaAppele, false);
+});
+
+
+test("listerUniversArchives retourne les univers archives du proprietaire", async () => {
+  let filtreUtilise;
+
+  const prisma = {
+    univers: {
+      async findMany(options) {
+        filtreUtilise = options.where;
+
+        return [
+          {
+            id_univers: 3,
+            nom_univers: "Test Archivage",
+            date_archivage: new Date()
+          }
+        ];
+      }
+    }
+  };
+
+  const { listerUniversArchives } = createUniversHandlers({
+    getPrisma: async () => prisma
+  });
+
+  const req = {
+    session: { userId: 5 }
+  };
+
+  const res = creerReponse();
+
+  await listerUniversArchives(req, res, (error) => {
+    throw error;
+  });
+
+  assert.equal(res.statusCode, 200);
+
+  assert.deepEqual(filtreUtilise, {
+    id_user: 5,
+    date_archivage: {
+      not: null
+    }
+  });
+
+  assert.equal(res.body.univers.length, 1);
+  assert.equal(res.body.univers[0].id_univers, 3);
 });
