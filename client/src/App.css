@@ -68,8 +68,6 @@ main a:hover {
   padding: 1.25rem;
 }
 
-/* Bouton de suppression définitive */
-
 .corbeille-bouton-danger {
   border-color: #b45353;
   color: #b45353;
@@ -79,24 +77,24 @@ main a:hover {
   background: rgba(180, 83, 83, 0.12);
 }
 
-.liste-lieux {
+.liste-lieux,
+.liste-evenements {
   list-style: none;
   padding: 0;
   display: grid;
   gap: 1rem;
 }
 
-.carte-lieu {
+.carte-element {
   border: 1px solid #ccc;
   border-radius: 8px;
   padding: 1rem;
 }
 
-.carte-lieu h3 {
+.carte-element h2,
+.carte-element h3 {
   margin-top: 0;
 }
-
-/* Aperçu compact des éléments d'un univers */
 
 .apercu-elements {
   margin-top: 1.5rem;

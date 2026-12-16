@@ -7,6 +7,7 @@ import {
   archiverUnivers
 } from "../services/univers.js";
 import ListeLieux from "../components/ListeLieux.jsx";
+import ListeEvenements from "../components/ListeEvenements.jsx";
 
 export default function DetailsUnivers() {
   // Recuperer l'identifiant dans l'URL.
@@ -169,12 +170,12 @@ export default function DetailsUnivers() {
           </section>
 
           <section>
-            <h3>Histoire</h3>
-
-            <p>
-              {univers.histoire_univers ||
-                "Aucune histoire renseignée pour cet univers."}
-            </p>
+            {univers.histoire_univers && (
+              <section>
+                <h3>Histoire</h3>
+                <p>{univers.histoire_univers}</p>
+              </section>
+            )}
           </section>
 
           <p>
@@ -185,7 +186,11 @@ export default function DetailsUnivers() {
           </p>
 
           {univers.est_proprietaire && !univers.date_archivage && (
-            <ListeLieux idUnivers={univers.id_univers} />
+            <>
+              <ListeLieux idUnivers={univers.id_univers} />
+
+              <ListeEvenements idUnivers={univers.id_univers} />
+            </>
           )}
 
         </article>

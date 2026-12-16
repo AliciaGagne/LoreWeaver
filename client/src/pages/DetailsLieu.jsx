@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -165,21 +164,15 @@ export default function DetailsLieu() {
           </section>
 
           <section>
-            <h2>Histoire du lieu</h2>
-            <p>
-              {lieu.hist_lieu ||
-                "Aucune histoire renseignée pour ce lieu."}
-            </p>
+            {lieu.hist_lieu && (
+              <section>
+                <h2>Histoire du lieu</h2>
+                <p>{lieu.hist_lieu}</p>
+              </section>
+            )}
           </section>
 
           <section>
-            <h2>Suppression</h2>
-
-            <p>
-              Supprimer ce lieu est définitif.
-              Les événements associés seront conservés,
-              mais perdront leur lien avec ce lieu.
-            </p>
 
             {erreurSuppression && (
               <p role="alert">

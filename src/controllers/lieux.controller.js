@@ -90,44 +90,57 @@ export function createLieuxHandlers({ getPrisma }) {
       const taillePage = 20;
       const prisma = await getPrisma();
 
-      // Ne retourner que les lieux des univers actifs
-      // appartenant a l'utilisateur connecte.
-      const lieux = await prisma.lieu.findMany({
-        where: {
-          ...(idUnivers !== undefined
-            ? { id_univers: idUnivers }
-            : {}),
+      // Conserver les memes filtres pour le comptage
+      // et la recuperation des lieux.
+      const where = {
+        ...(idUnivers !== undefined
+          ? { id_univers: idUnivers }
+          : {}),
 
-          univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
-            }
+        univers: {
+          is: {
+            id_user: req.session.userId,
+            date_archivage: null
           }
-        },
-        select: {
-          id_lieu: true,
-          nom_lieu: true,
-          desc_lieu: true,
-          univers: {
-            select: {
-              id_univers: true,
-              nom_univers: true
+        }
+      };
+
+      // Compter les lieux et recuperer la page demandee.
+      const [totalLieux, lieux] = await Promise.all([
+        prisma.lieu.count({ where }),
+
+        prisma.lieu.findMany({
+          where,
+          select: {
+            id_lieu: true,
+            nom_lieu: true,
+            desc_lieu: true,
+            univers: {
+              select: {
+                id_univers: true,
+                nom_univers: true
+              }
             }
-          }
-        },
-        orderBy: {
-          id_lieu: "desc"
-        },
-        skip: (page - 1) * taillePage,
-        take: taillePage + 1
-      });
+          },
+          orderBy: {
+            id_lieu: "desc"
+          },
+          skip: (page - 1) * taillePage,
+          take: taillePage + 1
+        })
+      ]);
 
       const pageSuivante = lieux.length > taillePage;
+
+      const totalPages = Math.max(
+        1,
+        Math.ceil(totalLieux / taillePage)
+      );
 
       return res.status(200).json({
         lieux: lieux.slice(0, taillePage),
         page,
+        totalPages,
         pageSuivante
       });
 
@@ -396,46 +409,46 @@ export function createLieuxHandlers({ getPrisma }) {
   }
 
   // DELETE /api/lieux/:idLieu
-async function supprimerLieu(req, res, next) {
-  try {
-    const idLieu = Number(req.params.idLieu);
+  async function supprimerLieu(req, res, next) {
+    try {
+      const idLieu = Number(req.params.idLieu);
 
-    if (!Number.isSafeInteger(idLieu) || idLieu <= 0) {
-      return res.status(400).json({
-        error: "Identifiant de lieu invalide."
-      });
-    }
+      if (!Number.isSafeInteger(idLieu) || idLieu <= 0) {
+        return res.status(400).json({
+          error: "Identifiant de lieu invalide."
+        });
+      }
 
-    const prisma = await getPrisma();
+      const prisma = await getPrisma();
 
-    // Supprimer uniquement un lieu appartenant
-    // à un univers actif de l'utilisateur connecté.
-    const resultat = await prisma.lieu.deleteMany({
-      where: {
-        id_lieu: idLieu,
-        univers: {
-          is: {
-            id_user: req.session.userId,
-            date_archivage: null
+      // Supprimer uniquement un lieu appartenant
+      // à un univers actif de l'utilisateur connecté.
+      const resultat = await prisma.lieu.deleteMany({
+        where: {
+          id_lieu: idLieu,
+          univers: {
+            is: {
+              id_user: req.session.userId,
+              date_archivage: null
+            }
           }
         }
-      }
-    });
-
-    if (resultat.count === 0) {
-      return res.status(404).json({
-        error: "Lieu introuvable."
       });
+
+      if (resultat.count === 0) {
+        return res.status(404).json({
+          error: "Lieu introuvable."
+        });
+      }
+
+      return res.status(200).json({
+        message: "Lieu supprimé avec succès."
+      });
+
+    } catch (error) {
+      next(error);
     }
-
-    return res.status(200).json({
-      message: "Lieu supprimé avec succès."
-    });
-
-  } catch (error) {
-    next(error);
   }
-}
 
   return {
     listerLieux,

@@ -12,9 +12,9 @@ export default function TousLieux() {
   const [lieux, setLieux] = useState([]);
   const [page, setPage] = useState(1);
   const [pageSuivante, setPageSuivante] = useState(false);
+  const [totalPages, setTotalPages] = useState(1);  
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
-  
 
   useEffect(() => {
     if (chargementAuth) return;
@@ -36,6 +36,7 @@ export default function TousLieux() {
         if (actif) {
           setLieux(donnees.lieux);
           setPageSuivante(donnees.pageSuivante);
+          setTotalPages(donnees.totalPages);
         }
       } catch (error) {
         if (actif) {
@@ -99,7 +100,7 @@ export default function TousLieux() {
           ) : (
             <ul className="liste-lieux">
               {lieux.map((lieu) => (
-                <li key={lieu.id_lieu} className="carte-lieu">
+                <li key={lieu.id_lieu} className="carte-element">
                   <h2>
                     <Link to={`/lieux/${lieu.id_lieu}`}>
                       {lieu.nom_lieu}
@@ -124,17 +125,19 @@ export default function TousLieux() {
           <nav aria-label="Pagination des lieux">
             <button
               type="button"
-              disabled={page === 1}
+              disabled={page === 1 || chargement}
               onClick={() => setPage((ancienne) => ancienne - 1)}
             >
               Précédent
             </button>
 
-            <span> Page {page} </span>
+            <span>
+              Page {page} / {totalPages}
+            </span>
 
             <button
               type="button"
-              disabled={!pageSuivante}
+              disabled={!pageSuivante || chargement}
               onClick={() => setPage((ancienne) => ancienne + 1)}
             >
               Suivant
