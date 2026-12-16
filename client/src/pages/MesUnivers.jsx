@@ -108,12 +108,6 @@ export default function MesUnivers() {
                 {monUnivers.est_public ? "Public" : "Privé"}
               </p>
 
-              <p>
-                Créé le{" "}
-                {new Date(
-                  monUnivers.date_creation
-                ).toLocaleDateString("fr-CA")}
-              </p>
             </article>
           ))}
           <p>
