@@ -8,6 +8,7 @@ import {
 } from "../services/univers.js";
 import ListeLieux from "../components/ListeLieux.jsx";
 import ListeEvenements from "../components/ListeEvenements.jsx";
+import ListeFactions from "../components/ListeFactions.jsx";
 
 export default function DetailsUnivers() {
   // Recuperer l'identifiant dans l'URL.
@@ -191,6 +192,10 @@ export default function DetailsUnivers() {
 
               <ListeEvenements idUnivers={univers.id_univers} />
             </>
+          )}
+
+          {univers.est_proprietaire && !univers.date_archivage && (
+            <ListeFactions idUnivers={univers.id_univers} />
           )}
 
         </article>

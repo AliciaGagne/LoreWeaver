@@ -6,11 +6,15 @@ import universRoutes from "./routes/univers.routes.js";
 import {
   routesUniversLieux,
   routesLieux
-} from "./routes/lieux.routes.js"
+} from "./routes/lieux.routes.js";
 import {
   routesUniversEvenements,
   routesEvenements
-} from "./routes/evenements.routes.js";;
+} from "./routes/evenements.routes.js";
+import {
+  routesUniversFactions,
+  routesFactions
+} from "./routes/factions.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
 import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
 import {
@@ -58,6 +62,8 @@ app.use("/api/univers", routesUniversLieux);
 app.use("/api/lieux", routesLieux);
 app.use("/api/univers", routesUniversEvenements);
 app.use("/api/evenements", routesEvenements);
+app.use("/api/univers", routesUniversFactions);
+app.use("/api/factions", routesFactions);
 
 // Servir React en production
 if (process.env.NODE_ENV === "production") {
