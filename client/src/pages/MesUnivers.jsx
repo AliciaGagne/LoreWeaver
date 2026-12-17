@@ -60,7 +60,7 @@ export default function MesUnivers() {
   if (!utilisateur) {
     return (
       <main>
-        <h2>Mes univers</h2>
+        <h1>Mes univers</h1>
         <p>Vous devez être connecté pour consulter vos univers.</p>
         <Link to="/connexion">Se connecter</Link>
       </main>

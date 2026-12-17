@@ -72,7 +72,7 @@ export default function TousLieux() {
 
   return (
     <main>
-      <h1>Tous mes lieux</h1>
+      <h1>Mes lieux</h1>
       {message && (
         <p role="status">{message}</p>
       )}
