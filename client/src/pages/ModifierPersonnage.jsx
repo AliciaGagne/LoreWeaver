@@ -8,6 +8,11 @@ import {
   modifierPersonnage
 } from "../services/personnages.js";
 
+import { listerFactions } from "../services/factions.js";
+import {
+  listerFactionsPersonnage
+} from "../services/pers-factions.js";
+
 export default function ModifierPersonnage() {
   const { idPersonnage } = useParams();
   const navigate = useNavigate();
@@ -22,7 +27,16 @@ export default function ModifierPersonnage() {
   const [description, setDescription] = useState("");
   const [histoire, setHistoire] = useState("");
 
-  // États de chargement et d'enregistrement.
+  // Factions disponibles et associations existantes.
+  const [factions, setFactions] = useState([]);
+  const [associations, setAssociations] = useState([]);
+
+  // Informations de la faction à ajouter.
+  const [idFactionAjouter, setIdFactionAjouter] = useState("");
+  const [roleFactionAjouter, setRoleFactionAjouter] =
+    useState("");
+
+  // États du formulaire.
   const [chargement, setChargement] = useState(true);
   const [personnageCharge, setPersonnageCharge] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
@@ -32,7 +46,7 @@ export default function ModifierPersonnage() {
   const [erreurEnregistrement, setErreurEnregistrement] =
     useState("");
 
-  // Charger les informations du personnage.
+  // Charger le personnage, les factions et les associations.
   useEffect(() => {
     if (chargementAuth) return;
 
@@ -50,13 +64,74 @@ export default function ModifierPersonnage() {
       setErreurChargement("");
       setErreurEnregistrement("");
 
+      setFactions([]);
+      setAssociations([]);
+      setIdFactionAjouter("");
+      setRoleFactionAjouter("");
+
       try {
-        const donnees = await obtenirPersonnage(idPersonnage);
+        // Récupérer le personnage.
+        const donneesPersonnage =
+          await obtenirPersonnage(idPersonnage);
+
+        const personnage = donneesPersonnage.personnage;
+
+        // Charger les factions de son univers
+        // et ses associations existantes.
+        const [
+          donneesFactions,
+          donneesAssociations
+        ] = await Promise.all([
+          listerFactions(personnage.id_univers),
+          listerFactionsPersonnage(idPersonnage)
+        ]);
+
+        if (
+          !Array.isArray(donneesFactions.factions) ||
+          !Array.isArray(donneesAssociations.associations)
+        ) {
+          throw new Error(
+            "Format des données d'association inattendu."
+          );
+        }
+
+        const factionsDisponibles =
+          donneesFactions.factions;
+
+        const associationsExistantes =
+          donneesAssociations.associations.map(
+            (association) => ({
+              id_faction: association.id_faction,
+              role_faction: association.role_faction ?? ""
+            })
+          );
+
+        // Vérifier que les associations correspondent
+        // bien aux factions de cet univers.
+        const identifiants = new Set(
+          factionsDisponibles.map(
+            (faction) => faction.id_faction
+          )
+        );
+
+        if (
+          associationsExistantes.some(
+            (association) =>
+              !identifiants.has(association.id_faction)
+          )
+        ) {
+          throw new Error(
+            "Certaines associations sont invalides pour cet univers."
+          );
+        }
 
         if (actif) {
-          setNomPersonnage(donnees.personnage.nom_pers);
-          setDescription(donnees.personnage.desc_pers ?? "");
-          setHistoire(donnees.personnage.hist_pers ?? "");
+          setNomPersonnage(personnage.nom_pers);
+          setDescription(personnage.desc_pers ?? "");
+          setHistoire(personnage.hist_pers ?? "");
+
+          setFactions(factionsDisponibles);
+          setAssociations(associationsExistantes);
 
           setPersonnageCharge(true);
         }
@@ -80,6 +155,70 @@ export default function ModifierPersonnage() {
     };
   }, [idPersonnage, utilisateur, chargementAuth]);
 
+  // Factions non encore associées au personnage.
+  const factionsDisponibles = factions.filter(
+    (faction) =>
+      !associations.some(
+        (association) =>
+          association.id_faction === faction.id_faction
+      )
+  );
+
+  // Ajouter une faction avec la fonction du personnage.
+  function ajouterFaction() {
+    const id = Number(idFactionAjouter);
+
+    const faction = factionsDisponibles.find(
+      (element) => element.id_faction === id
+    );
+
+    if (!faction) return;
+
+    if (roleFactionAjouter.trim().length > 100) {
+      setErreurEnregistrement(
+        "La fonction dans une faction ne peut pas dépasser 100 caractères."
+      );
+      return;
+    }
+
+    setAssociations((precedentes) => [
+      ...precedentes,
+      {
+        id_faction: faction.id_faction,
+        role_faction: roleFactionAjouter.trim()
+      }
+    ]);
+
+    // Réinitialiser les champs après l'ajout.
+    setIdFactionAjouter("");
+    setRoleFactionAjouter("");
+    setErreurEnregistrement("");
+  }
+
+  // Retirer une faction de la liste.
+  function retirerFaction(idFaction) {
+    setAssociations((precedentes) =>
+      precedentes.filter(
+        (association) =>
+          association.id_faction !== idFaction
+      )
+    );
+  }
+
+  // Modifier la fonction dans une faction existante.
+  function modifierRole(idFaction, role) {
+    setAssociations((precedentes) =>
+      precedentes.map((association) =>
+        association.id_faction === idFaction
+          ? {
+              ...association,
+              role_faction: role
+            }
+          : association
+      )
+    );
+  }
+
   // Enregistrer les modifications.
   async function gererSoumission(event) {
     event.preventDefault();
@@ -94,7 +233,6 @@ export default function ModifierPersonnage() {
 
     setErreurEnregistrement("");
 
-    // Validation du nom.
     if (
       nomPersonnage.trim().length === 0 ||
       nomPersonnage.trim().length > 150
@@ -105,20 +243,36 @@ export default function ModifierPersonnage() {
       return;
     }
 
+    if (
+      associations.some(
+        (association) =>
+          association.role_faction.trim().length > 100
+      )
+    ) {
+      setErreurEnregistrement(
+        "La fonction dans une faction ne peut pas dépasser 100 caractères."
+      );
+      return;
+    }
+
     setEnregistrement(true);
 
     try {
       await modifierPersonnage(idPersonnage, {
         nom_pers: nomPersonnage.trim(),
         desc_pers: description.trim() || null,
-        hist_pers: histoire.trim() || null
+        hist_pers: histoire.trim() || null,
+
+        factions: associations.map((association) => ({
+          id_faction: association.id_faction,
+          role_faction:
+            association.role_faction.trim() || null
+        }))
       });
 
-      // Retourner à la fiche du personnage après succès.
       navigate(`/personnages/${idPersonnage}`);
 
     } catch (error) {
-      // Garder les champs remplis en cas d'échec.
       setErreurEnregistrement(error.message);
 
     } finally {
@@ -126,7 +280,6 @@ export default function ModifierPersonnage() {
     }
   }
 
-  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -135,7 +288,6 @@ export default function ModifierPersonnage() {
     );
   }
 
-  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
@@ -216,6 +368,153 @@ export default function ModifierPersonnage() {
               rows={6}
             />
           </div>
+
+          <section aria-labelledby="titre-factions-personnage">
+            <h2 id="titre-factions-personnage">
+              Factions associées
+            </h2>
+
+            <p>
+              Ajoutez ou retirez des factions et modifiez
+              la fonction du personnage dans chacune.
+            </p>
+
+            {associations.length === 0 ? (
+              <p>
+                Ce personnage n'appartient à aucune faction.
+              </p>
+            ) : (
+              <ul className="liste-elements">
+                {associations.map((association) => {
+                  const faction = factions.find(
+                    (element) =>
+                      element.id_faction === association.id_faction
+                  );
+
+                  return (
+                    <li
+                      key={association.id_faction}
+                      className="carte-element"
+                    >
+                      <h3>
+                        {faction?.nom_faction ??
+                          "Faction introuvable"}
+                      </h3>
+
+                      <div>
+                        <label
+                          htmlFor={`role-faction-${association.id_faction}`}
+                        >
+                          Fonction dans la faction
+                        </label>
+
+                        <input
+                          id={`role-faction-${association.id_faction}`}
+                          type="text"
+                          value={association.role_faction}
+                          maxLength={100}
+                          disabled={enregistrement}
+                          onChange={(event) =>
+                            modifierRole(
+                              association.id_faction,
+                              event.target.value
+                            )
+                          }
+                          placeholder="Ex. : Cheffe, membre, éclaireur"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={enregistrement}
+                        onClick={() =>
+                          retirerFaction(association.id_faction)
+                        }
+                      >
+                        Retirer
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="titre-ajouter-faction">
+            <h2 id="titre-ajouter-faction">
+              Ajouter une faction
+            </h2>
+
+            <p>
+              Sélectionnez une faction et saisissez la fonction
+              du personnage avant de l'ajouter.
+            </p>
+
+            {factionsDisponibles.length === 0 ? (
+              <p>
+                Aucune autre faction disponible.
+              </p>
+            ) : (
+              <div>
+                <div>
+                  <label htmlFor="faction-ajouter">
+                    Faction
+                  </label>
+
+                  <select
+                    id="faction-ajouter"
+                    value={idFactionAjouter}
+                    disabled={enregistrement}
+                    onChange={(event) =>
+                      setIdFactionAjouter(event.target.value)
+                    }
+                  >
+                    <option value="">
+                      Sélectionner une faction
+                    </option>
+
+                    {factionsDisponibles.map((faction) => (
+                      <option
+                        key={faction.id_faction}
+                        value={faction.id_faction}
+                      >
+                        {faction.nom_faction}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="role-faction-ajouter">
+                    Fonction dans la faction (facultatif)
+                  </label>
+
+                  <input
+                    id="role-faction-ajouter"
+                    type="text"
+                    value={roleFactionAjouter}
+                    maxLength={100}
+                    disabled={enregistrement}
+                    onChange={(event) =>
+                      setRoleFactionAjouter(event.target.value)
+                    }
+                    placeholder="Ex. : Capitaine, membre, conseillère"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={
+                    enregistrement ||
+                    !idFactionAjouter
+                  }
+                  onClick={ajouterFaction}
+                >
+                  Ajouter la faction
+                </button>
+              </div>
+            )}
+          </section>
 
           {erreurEnregistrement && (
             <p role="alert">

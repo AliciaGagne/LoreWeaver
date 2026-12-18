@@ -16,9 +16,138 @@ export function createPersonnagesHandlers({ getPrisma }) {
     );
   }
 
+  // Valider les factions associées à un personnage.
+  function validerAssociations(factions) {
+    if (factions === undefined) {
+      return {
+        erreur: null,
+        factions: undefined
+      };
+    }
+
+    if (!Array.isArray(factions)) {
+      return {
+        erreur: "Les factions doivent être fournies dans une liste."
+      };
+    }
+
+    const associations = [];
+    const identifiants = new Set();
+
+    for (const faction of factions) {
+      if (
+        !faction ||
+        typeof faction !== "object" ||
+        Array.isArray(faction)
+      ) {
+        return {
+          erreur: "Association de faction invalide."
+        };
+      }
+
+      const champsAutorises = [
+        "id_faction",
+        "role_faction"
+      ];
+
+      if (
+        Object.keys(faction).some(
+          (champ) => !champsAutorises.includes(champ)
+        )
+      ) {
+        return {
+          erreur: "Champs d'association invalides."
+        };
+      }
+
+      const idFaction = identifiantValide(
+        faction.id_faction
+      );
+
+      if (idFaction === null) {
+        return {
+          erreur: "Identifiant de faction invalide."
+        };
+      }
+
+      if (identifiants.has(idFaction)) {
+        return {
+          erreur: "Une faction ne peut pas être associée deux fois au même personnage."
+        };
+      }
+
+      const role = faction.role_faction;
+
+      if (
+        !validerTexteOptionnel(role) ||
+        (
+          typeof role === "string" &&
+          role.trim().length > 100
+        )
+      ) {
+        return {
+          erreur: "Le rôle doit être du texte de 100 caractères maximum."
+        };
+      }
+
+      identifiants.add(idFaction);
+
+      associations.push({
+        id_faction: idFaction,
+        role_faction: typeof role === "string"
+          ? role.trim() || null
+          : null
+      });
+    }
+
+    return {
+      erreur: null,
+      factions: associations
+    };
+  }
+
+  // Vérifier que toutes les factions appartiennent
+  // à l'univers concerné.
+  async function verifierFactionsUnivers(
+    prisma,
+    idUnivers,
+    factions
+  ) {
+    if (factions.length === 0) {
+      return true;
+    }
+
+    const identifiants = factions.map(
+      (faction) => faction.id_faction
+    );
+
+    const factionsTrouvees = await prisma.faction.findMany({
+      where: {
+        id_faction: {
+          in: identifiants
+        },
+        id_univers: idUnivers,
+        univers: {
+          is: {
+            date_archivage: null
+          }
+        }
+      },
+      select: {
+        id_faction: true
+      }
+    });
+
+    return factionsTrouvees.length === identifiants.length;
+  }
+
   // Vérifier que l'univers appartient à l'utilisateur
   // et qu'il n'est pas archivé.
-  async function obtenirUniversAutorise(prisma, idUnivers, idUser) {
+  async function obtenirUniversAutorise(
+    prisma,
+    idUnivers,
+    idUser
+  ) {
     return prisma.univers.findFirst({
       where: {
         id_univers: idUnivers,
@@ -163,7 +292,7 @@ export function createPersonnagesHandlers({ getPrisma }) {
     }
   }
 
-  // Créer un personnage dans un univers.
+  // Créer un personnage et ses associations aux factions.
   async function creerPersonnage(req, res, next) {
     try {
       const idUnivers = identifiantValide(req.params.id);
@@ -177,7 +306,8 @@ export function createPersonnagesHandlers({ getPrisma }) {
       const {
         nom_pers,
         desc_pers,
-        hist_pers
+        hist_pers,
+        factions
       } = req.body ?? {};
 
       if (
@@ -198,6 +328,14 @@ export function createPersonnagesHandlers({ getPrisma }) {
         }
       }
 
+      const validation = validerAssociations(factions);
+
+      if (validation.erreur) {
+        return res.status(400).json({
+          error: validation.erreur
+        });
+      }
+
       const prisma = await getPrisma();
 
       const univers = await obtenirUniversAutorise(
@@ -212,23 +350,94 @@ export function createPersonnagesHandlers({ getPrisma }) {
         });
       }
 
-      const personnage = await prisma.personnage.create({
-        data: {
-          id_univers: idUnivers,
-          nom_pers: nom_pers.trim(),
-          desc_pers: desc_pers?.trim() ?? null,
-          hist_pers: hist_pers?.trim() ?? null
-        },
-        select: {
-          id_pers: true,
-          id_univers: true,
-          nom_pers: true,
-          desc_pers: true,
-          hist_pers: true
-        }
-      });
+      const donneesPersonnage = {
+        id_univers: idUnivers,
+        nom_pers: nom_pers.trim(),
+        desc_pers: desc_pers?.trim() ?? null,
+        hist_pers: hist_pers?.trim() ?? null
+      };
 
-      return res.status(201).json({ personnage });
+      const selectionPersonnage = {
+        id_pers: true,
+        id_univers: true,
+        nom_pers: true,
+        desc_pers: true,
+        hist_pers: true
+      };
+
+      // Conserver le comportement initial si aucune
+      // faction n'est associée.
+      if (
+        !validation.factions ||
+        validation.factions.length === 0
+      ) {
+        const personnage = await prisma.personnage.create({
+          data: donneesPersonnage,
+          select: selectionPersonnage
+        });
+
+        return res.status(201).json({ personnage });
+      }
+
+      // Créer le personnage et toutes ses associations
+      // dans une transaction Prisma.
+      const resultat = await prisma.$transaction(
+        async (tx) => {
+          const universActif = await obtenirUniversAutorise(
+            tx,
+            idUnivers,
+            req.session.userId
+          );
+
+          if (!universActif) {
+            return {
+              statut: 404,
+              erreur: "Univers introuvable."
+            };
+          }
+
+          const factionsValides = await verifierFactionsUnivers(
+            tx,
+            idUnivers,
+            validation.factions
+          );
+
+          if (!factionsValides) {
+            return {
+              statut: 400,
+              erreur: "Une ou plusieurs factions sont introuvables dans cet univers."
+            };
+          }
+
+          const personnage = await tx.personnage.create({
+            data: donneesPersonnage,
+            select: selectionPersonnage
+          });
+
+          await tx.pers_faction.createMany({
+            data: validation.factions.map((faction) => ({
+              id_pers: personnage.id_pers,
+              id_faction: faction.id_faction,
+              role_faction: faction.role_faction
+            }))
+          });
+
+          return {
+            statut: 201,
+            personnage
+          };
+        }
+      );
+
+      if (resultat.erreur) {
+        return res.status(resultat.statut).json({
+          error: resultat.erreur
+        });
+      }
+
+      return res.status(201).json({
+        personnage: resultat.personnage
+      });
 
     } catch (error) {
       next(error);
@@ -288,7 +497,7 @@ export function createPersonnagesHandlers({ getPrisma }) {
     }
   }
 
-  // Modifier un personnage.
+  // Modifier un personnage et ses associations.
   async function modifierPersonnage(req, res, next) {
     try {
       const idPersonnage = identifiantValide(
@@ -316,14 +525,17 @@ export function createPersonnagesHandlers({ getPrisma }) {
       const champsAutorises = [
         "nom_pers",
         "desc_pers",
-        "hist_pers"
+        "hist_pers",
+        "factions"
       ];
 
       const champs = Object.keys(donnees);
 
       if (
         champs.length === 0 ||
-        champs.some((champ) => !champsAutorises.includes(champ))
+        champs.some(
+          (champ) => !champsAutorises.includes(champ)
+        )
       ) {
         return res.status(400).json({
           error: "Champs de modification invalides."
@@ -346,7 +558,10 @@ export function createPersonnagesHandlers({ getPrisma }) {
         modifications.nom_pers = donnees.nom_pers.trim();
       }
 
-      for (const champ of ["desc_pers", "hist_pers"]) {
+      for (const champ of [
+        "desc_pers",
+        "hist_pers"
+      ]) {
         if (champ in donnees) {
           if (!validerTexteOptionnel(donnees[champ])) {
             return res.status(400).json({
@@ -354,33 +569,135 @@ export function createPersonnagesHandlers({ getPrisma }) {
             });
           }
 
-          modifications[champ] = donnees[champ]?.trim() ?? null;
+          modifications[champ] =
+            donnees[champ]?.trim() ?? null;
         }
+      }
+
+      const validation = validerAssociations(
+        donnees.factions
+      );
+
+      if (validation.erreur) {
+        return res.status(400).json({
+          error: validation.erreur
+        });
       }
 
       const prisma = await getPrisma();
 
-      const resultat = await prisma.personnage.updateMany({
-        where: {
-          id_pers: idPersonnage,
-          univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
+      const wherePersonnage = {
+        id_pers: idPersonnage,
+        univers: {
+          is: {
+            id_user: req.session.userId,
+            date_archivage: null
+          }
+        }
+      };
+
+      // Si les associations ne sont pas transmises,
+      // modifier seulement les champs du personnage.
+      if (validation.factions === undefined) {
+        const resultat = await prisma.personnage.updateMany({
+          where: wherePersonnage,
+          data: modifications
+        });
+
+        if (resultat.count === 0) {
+          return res.status(404).json({
+            error: "Personnage introuvable."
+          });
+        }
+
+        return res.status(200).json({
+          message: "Personnage modifié avec succès."
+        });
+      }
+
+      // Synchroniser le personnage et ses associations
+      // dans une seule transaction.
+      const resultat = await prisma.$transaction(
+        async (tx) => {
+          const personnage = await tx.personnage.findFirst({
+            where: wherePersonnage,
+            select: {
+              id_pers: true,
+              id_univers: true
+            }
+          });
+
+          if (!personnage) {
+            return {
+              statut: 404,
+              erreur: "Personnage introuvable."
+            };
+          }
+
+          const factionsValides = await verifierFactionsUnivers(
+            tx,
+            personnage.id_univers,
+            validation.factions
+          );
+
+          if (!factionsValides) {
+            return {
+              statut: 400,
+              erreur: "Une ou plusieurs factions sont introuvables dans cet univers."
+            };
+          }
+
+          // Modifier les champs du personnage uniquement
+          // si des modifications sont présentes.
+          if (Object.keys(modifications).length > 0) {
+            const miseAJour = await tx.personnage.updateMany({
+              where: wherePersonnage,
+              data: modifications
+            });
+
+            if (miseAJour.count === 0) {
+              return {
+                statut: 404,
+                erreur: "Personnage introuvable."
+              };
             }
           }
-        },
-        data: modifications
-      });
 
-      if (resultat.count === 0) {
-        return res.status(404).json({
-          error: "Personnage introuvable."
+          // Retirer les anciennes associations.
+          // Les factions elles-mêmes sont conservées.
+          await tx.pers_faction.deleteMany({
+            where: {
+              id_pers: idPersonnage
+            }
+          });
+
+          // Enregistrer la liste complète des
+          // associations souhaitées.
+          if (validation.factions.length > 0) {
+            await tx.pers_faction.createMany({
+              data: validation.factions.map((faction) => ({
+                id_pers: idPersonnage,
+                id_faction: faction.id_faction,
+                role_faction: faction.role_faction
+              }))
+            });
+          }
+
+          return {
+            statut: 200,
+            erreur: null
+          };
+        }
+      );
+
+      if (resultat.erreur) {
+        return res.status(resultat.statut).json({
+          error: resultat.erreur
         });
       }
 
       return res.status(200).json({
-        message: "Personnage modifié avec succès."
+        message: "Personnage et associations modifiés avec succès."
       });
 
     } catch (error) {
