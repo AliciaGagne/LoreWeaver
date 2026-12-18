@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Link,
-  useParams,
-  useNavigate
-} from "react-router";
+import { Link, useParams, useNavigate } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
 
@@ -192,13 +188,13 @@ export default function DetailsEvenement() {
           <section>
             {evenement.hist_even && (
               <section>
-                <h2>Histoire de l'événement</h2>
+
+                <h2>Histoire</h2>
                 <p>{evenement.hist_even}</p>
               </section>
             )}
           </section>
 
-          <section>
             {(evenement.date_fictive ||
               evenement.ordre_chrono !== null &&
               evenement.ordre_chrono !== undefined) && (
@@ -221,7 +217,6 @@ export default function DetailsEvenement() {
                 )}
             </section>
             )}
-          </section>
 
           <section>
 

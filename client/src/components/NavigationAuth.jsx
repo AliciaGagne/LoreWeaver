@@ -54,9 +54,12 @@ export default function NavigationAuth() {
       {utilisateur ? (
         <>
           {/* Lien dans la barre de navigation */}
-          <Link to="/mes-univers">Mes univers</Link>
-          <Link to="/lieux">Mes lieux</Link>
-          <Link to="/evenements">Mes événements</Link>
+          <Link to="/univers">Univers</Link>
+          <Link to="/personnages">Personnages</Link>
+          <Link to="/lieux">Lieux</Link>
+          <Link to="/evenements">Événements</Link>
+          <Link to="/factions">Factions</Link>
+          
 
           {/* Menu de profil utilisateur */}
           <div className="profil-container">

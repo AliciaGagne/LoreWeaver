@@ -49,7 +49,7 @@ export default function CreerUnivers() {
       await creerUnivers(formulaire);
 
       // Retourner vers la liste apres la creation.
-      navigate("/mes-univers", { replace: true });
+      navigate("/univers", { replace: true });
 
     } catch (error) {
       setErreur(
@@ -158,7 +158,7 @@ export default function CreerUnivers() {
         </button>
 
         <p>
-          <Link to="/mes-univers">Annuler</Link>
+          <Link to="/univers">Annuler</Link>
         </p>
       </form>
     </main>
