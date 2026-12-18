@@ -19,6 +19,11 @@ import {
   routesUniversPersonnages,
   routesPersonnages
 } from "./routes/personnages.routes.js";
+import {
+  routesFactionsPersonnages,
+  routesPersonnagesFactions,
+  routesPersFactions
+} from "./routes/pers-factions.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
 import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
 import {
@@ -70,6 +75,9 @@ app.use("/api/univers", routesUniversFactions);
 app.use("/api/factions", routesFactions);
 app.use("/api/univers", routesUniversPersonnages);
 app.use("/api/personnages", routesPersonnages);
+app.use("/api/factions",  routesFactionsPersonnages);
+app.use("/api/personnages",  routesPersonnagesFactions);
+app.use("/api/associations/personnages-factions",  routesPersFactions);
 
 // Servir React en production
 if (process.env.NODE_ENV === "production") {

@@ -8,6 +8,10 @@ import {
   supprimerFaction
 } from "../services/factions.js";
 
+import {
+  listerMembresFaction
+} from "../services/pers-factions.js";
+
 export default function DetailsFaction() {
   const { idFaction } = useParams();
   const navigate = useNavigate();
@@ -21,17 +25,25 @@ export default function DetailsFaction() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
+  // Personnages associés à la faction.
+  const [associations, setAssociations] = useState([]);
+  const [chargementMembres, setChargementMembres] = useState(true);
+  const [erreurMembres, setErreurMembres] = useState("");
+
+  // Suppression de la faction.
   const [suppression, setSuppression] = useState(false);
   const [erreurSuppression, setErreurSuppression] =
     useState("");
 
-  // Charger les informations de la faction.
+  // Charger les informations de la faction et ses membres.
   useEffect(() => {
     if (chargementAuth) return;
 
     if (!utilisateur) {
       setFaction(null);
+      setAssociations([]);
       setChargement(false);
+      setChargementMembres(false);
       return;
     }
 
@@ -39,22 +51,50 @@ export default function DetailsFaction() {
 
     async function chargerFaction() {
       setChargement(true);
+      setChargementMembres(true);
+
       setErreur("");
+      setErreurMembres("");
+
       setFaction(null);
+      setAssociations([]);
 
       try {
         const donnees = await obtenirFaction(idFaction);
 
-        if (actif) {
-          setFaction(donnees.faction);
-        }
+        if (!actif) return;
+
+        setFaction(donnees.faction);
+
       } catch (error) {
         if (actif) {
           setErreur(error.message);
         }
+
+        return;
+
       } finally {
         if (actif) {
           setChargement(false);
+        }
+      }
+
+      // Charger les membres seulement si la faction existe.
+      try {
+        const donnees = await listerMembresFaction(idFaction);
+
+        if (actif) {
+          setAssociations(donnees.associations);
+        }
+
+      } catch (error) {
+        if (actif) {
+          setErreurMembres(error.message);
+        }
+
+      } finally {
+        if (actif) {
+          setChargementMembres(false);
         }
       }
     }
@@ -72,7 +112,7 @@ export default function DetailsFaction() {
 
     const confirmation = window.confirm(
       `Êtes-vous certain de vouloir supprimer la faction "${faction.nom_faction}" ?\n\n` +
-      "Cette action est définitive. Les associations entre cette faction et les personnages seront également supprimées."
+      "Cette action est définitive. Les associations entre cette faction et les personnages seront également supprimées, mais les personnages seront conservés."
     );
 
     if (!confirmation) return;
@@ -88,13 +128,16 @@ export default function DetailsFaction() {
           message: `La faction "${faction.nom_faction}" a été supprimée avec succès.`
         }
       });
+
     } catch (error) {
       setErreurSuppression(error.message);
+
     } finally {
       setSuppression(false);
     }
   }
 
+  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -103,6 +146,7 @@ export default function DetailsFaction() {
     );
   }
 
+  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
@@ -118,13 +162,19 @@ export default function DetailsFaction() {
   return (
     <main>
       <p>
-        <Link to="/factions">Retour à mes factions</Link>
+        <Link to="/factions">
+          Retour à mes factions
+        </Link>
       </p>
 
-      {chargement && <p>Chargement de la faction...</p>}
+      {chargement && (
+        <p>Chargement de la faction...</p>
+      )}
 
       {erreur && (
-        <p role="alert">Erreur : {erreur}</p>
+        <p role="alert">
+          Erreur : {erreur}
+        </p>
       )}
 
       {!chargement && !erreur && !faction && (
@@ -162,6 +212,56 @@ export default function DetailsFaction() {
               <p>{faction.hist_faction}</p>
             </section>
           )}
+
+          <section>
+            <h2>Personnages associés</h2>
+
+            {chargementMembres && (
+              <p>Chargement des personnages...</p>
+            )}
+
+            {erreurMembres && (
+              <p role="alert">
+                Erreur lors du chargement des personnages :
+                {" "}
+                {erreurMembres}
+              </p>
+            )}
+
+            {!chargementMembres && !erreurMembres && (
+              <>
+                {associations.length === 0 ? (
+                  <p>
+                    Aucun personnage associé à cette faction.
+                  </p>
+                ) : (
+                  <ul className="liste-elements">
+                    {associations.map((association) => (
+                      <li
+                        key={association.id_pers}
+                        className="carte-element"
+                      >
+                        <h3>
+                          <Link
+                            to={`/personnages/${association.id_pers}`}
+                          >
+                            {association.personnage.nom_pers}
+                          </Link>
+                        </h3>
+
+                        {association.role_faction && (
+                          <p>
+                            <strong>Rôle :</strong>{" "}
+                            {association.role_faction}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
 
           <section>
             <h2>Suppression</h2>

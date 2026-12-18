@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Link,
-  useParams,
-  useNavigate
-} from "react-router";
+import { Link, useParams, useNavigate } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
 
@@ -11,6 +7,10 @@ import {
   obtenirPersonnage,
   supprimerPersonnage
 } from "../services/personnages.js";
+
+import {
+  listerFactionsPersonnage
+} from "../services/pers-factions.js";
 
 export default function DetailsPersonnage() {
   const { idPersonnage } = useParams();
@@ -25,17 +25,25 @@ export default function DetailsPersonnage() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
+  // Factions associées au personnage.
+  const [associations, setAssociations] = useState([]);
+  const [chargementFactions, setChargementFactions] = useState(true);
+  const [erreurFactions, setErreurFactions] = useState("");
+
+  // Suppression du personnage.
   const [suppression, setSuppression] = useState(false);
   const [erreurSuppression, setErreurSuppression] =
     useState("");
 
-  // Charger les informations du personnage.
+  // Charger les informations du personnage et ses factions.
   useEffect(() => {
     if (chargementAuth) return;
 
     if (!utilisateur) {
       setPersonnage(null);
+      setAssociations([]);
       setChargement(false);
+      setChargementFactions(false);
       return;
     }
 
@@ -43,24 +51,51 @@ export default function DetailsPersonnage() {
 
     async function chargerPersonnage() {
       setChargement(true);
+      setChargementFactions(true);
+
       setErreur("");
+      setErreurFactions("");
+
       setPersonnage(null);
+      setAssociations([]);
 
       try {
         const donnees = await obtenirPersonnage(idPersonnage);
 
-        if (actif) {
-          setPersonnage(donnees.personnage);
-        }
+        if (!actif) return;
+
+        setPersonnage(donnees.personnage);
 
       } catch (error) {
         if (actif) {
           setErreur(error.message);
+          setChargementFactions(false);
         }
+
+        return;
 
       } finally {
         if (actif) {
           setChargement(false);
+        }
+      }
+
+      // Charger les factions uniquement si le personnage existe.
+      try {
+        const donnees = await listerFactionsPersonnage(idPersonnage);
+
+        if (actif) {
+          setAssociations(donnees.associations);
+        }
+
+      } catch (error) {
+        if (actif) {
+          setErreurFactions(error.message);
+        }
+
+      } finally {
+        if (actif) {
+          setChargementFactions(false);
         }
       }
     }
@@ -78,7 +113,7 @@ export default function DetailsPersonnage() {
 
     const confirmation = window.confirm(
       `Êtes-vous certain de vouloir supprimer le personnage "${personnage.nom_pers}" ?\n\n` +
-      "Cette action est définitive. Ses associations avec les événements, les factions et ses relations seront également supprimées."
+      "Cette action est définitive. Ses associations avec les événements, les factions et ses relations seront également supprimées, mais les factions et événements eux-mêmes seront conservés."
     );
 
     if (!confirmation) return;
@@ -103,6 +138,7 @@ export default function DetailsPersonnage() {
     }
   }
 
+  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -111,6 +147,7 @@ export default function DetailsPersonnage() {
     );
   }
 
+  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
@@ -151,17 +188,16 @@ export default function DetailsPersonnage() {
 
           <p>
             <Link
-              to={`/univers/${personnage.id_univers}`}
+              to={`/personnages/${personnage.id_pers}/modifier`}
             >
-              {personnage.univers.nom_univers}
+              Modifier le personnage
             </Link>
           </p>
 
           <p>
-            <Link
-              to={`/personnages/${personnage.id_pers}/modifier`}
-            >
-              Modifier le personnage
+            <strong>Univers :</strong>{" "}
+            <Link to={`/univers/${personnage.id_univers}`}>
+              {personnage.univers.nom_univers}
             </Link>
           </p>
 
@@ -180,6 +216,56 @@ export default function DetailsPersonnage() {
               <p>{personnage.hist_pers}</p>
             </section>
           )}
+
+          <section>
+            <h2>Factions associées</h2>
+
+            {chargementFactions && (
+              <p>Chargement des factions...</p>
+            )}
+
+            {erreurFactions && (
+              <p role="alert">
+                Erreur lors du chargement des factions :
+                {" "}
+                {erreurFactions}
+              </p>
+            )}
+
+            {!chargementFactions && !erreurFactions && (
+              <>
+                {associations.length === 0 ? (
+                  <p>
+                    Ce personnage n'appartient à aucune faction.
+                  </p>
+                ) : (
+                  <ul className="liste-elements">
+                    {associations.map((association) => (
+                      <li
+                        key={association.id_faction}
+                        className="carte-element"
+                      >
+                        <h3>
+                          <Link
+                            to={`/factions/${association.id_faction}`}
+                          >
+                            {association.faction.nom_faction}
+                          </Link>
+                        </h3>
+
+                        {association.role_faction && (
+                          <p>
+                            <strong>Rôle :</strong>{" "}
+                            {association.role_faction}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
 
           <section>
             <h2>Suppression</h2>
