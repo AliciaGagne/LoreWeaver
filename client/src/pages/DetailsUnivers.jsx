@@ -9,6 +9,7 @@ import {
 import ListeLieux from "../components/ListeLieux.jsx";
 import ListeEvenements from "../components/ListeEvenements.jsx";
 import ListeFactions from "../components/ListeFactions.jsx";
+import ListePersonnages from "../components/ListePersonnages.jsx";
 
 export default function DetailsUnivers() {
   // Recuperer l'identifiant dans l'URL.
@@ -29,6 +30,7 @@ export default function DetailsUnivers() {
     if (chargementAuth) return;
 
     if (!utilisateur) {
+      setUnivers(null);
       setChargement(false);
       return;
     }
@@ -88,7 +90,7 @@ export default function DetailsUnivers() {
             await archiverUnivers(univers.id_univers);
 
             // Retour à la liste des univers actifs.
-            navigate("/mes-univers");
+            navigate("/univers");
 
         } catch (error) {
             setErreurArchivage(error.message);
@@ -119,7 +121,7 @@ export default function DetailsUnivers() {
   return (
     <main>
       <p>
-        <Link to="/mes-univers">
+        <Link to="/univers">
           Retour à mes univers
         </Link>
       </p>
@@ -191,11 +193,11 @@ export default function DetailsUnivers() {
               <ListeLieux idUnivers={univers.id_univers} />
 
               <ListeEvenements idUnivers={univers.id_univers} />
-            </>
-          )}
 
-          {univers.est_proprietaire && !univers.date_archivage && (
-            <ListeFactions idUnivers={univers.id_univers} />
+              <ListeFactions idUnivers={univers.id_univers} />
+
+              <ListePersonnages idUnivers={univers.id_univers} />
+            </>
           )}
 
         </article>

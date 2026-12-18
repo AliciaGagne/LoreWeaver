@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import {
+  Link,
+  useNavigate,
+  useSearchParams
+} from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { creerLieu } from "../services/lieux.js";
@@ -7,11 +11,15 @@ import { listerUnivers } from "../services/univers.js";
 
 export default function CreerLieu() {
   const navigate = useNavigate();
+  const [parametres] = useSearchParams();
+
+  const universPreselectionne = parametres.get("univers");
+
   const { utilisateur, chargement: chargementAuth } = useAuth();
 
   // Univers disponibles.
   const [univers, setUnivers] = useState([]);
-  const [idUnivers, setIdUnivers] = useState("");
+  const [idUnivers, setIdUnivers] = useState(universInitial);
   const [chargementUnivers, setChargementUnivers] = useState(true);
 
   // Champs du formulaire.
@@ -109,7 +117,7 @@ export default function CreerLieu() {
       });
 
       // Retour à la gestion centralisée des lieux.
-      navigate("/lieux");
+      navigate(`/lieux?univers=${encodeURIComponent(id)}`);
 
     } catch (error) {
       setErreur(error.message);

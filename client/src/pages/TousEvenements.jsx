@@ -17,10 +17,17 @@ export default function TousEvenements() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
+  // Revenir à la première page lorsque le filtre change.
+  useEffect(() => {
+    setPage(1);
+  }, [idUnivers]);
+
+  // Charger les événements.
   useEffect(() => {
     if (chargementAuth) return;
 
     if (!utilisateur) {
+      setEvenements([]);
       setChargement(false);
       return;
     }
@@ -62,6 +69,7 @@ export default function TousEvenements() {
     };
   }, [page, idUnivers, utilisateur, chargementAuth]);
 
+  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -70,6 +78,7 @@ export default function TousEvenements() {
     );
   }
 
+  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
@@ -127,7 +136,7 @@ export default function TousEvenements() {
               Aucun événement à afficher sur cette page.
             </p>
           ) : (
-            <ul className="liste-evenements">
+            <ul className="liste-elements">
               {evenements.map((evenement) => (
                 <li
                   key={evenement.id_even}
@@ -178,29 +187,29 @@ export default function TousEvenements() {
 
           <nav aria-label="Pagination des événements">
             <button
-                type="button"
-                disabled={page === 1 || chargement}
-                onClick={() =>
+              type="button"
+              disabled={page === 1 || chargement}
+              onClick={() =>
                 setPage((ancienne) => ancienne - 1)
-                }
+              }
             >
-                Précédent
+              Précédent
             </button>
 
             <span>
-                Page {page} / {totalPages}
+              Page {page} / {totalPages}
             </span>
 
             <button
-                type="button"
-                disabled={!pageSuivante || chargement}
-                onClick={() =>
+              type="button"
+              disabled={!pageSuivante || chargement}
+              onClick={() =>
                 setPage((ancienne) => ancienne + 1)
-                }
+              }
             >
-                Suivant
+              Suivant
             </button>
-            </nav>
+          </nav>
         </>
       )}
     </main>

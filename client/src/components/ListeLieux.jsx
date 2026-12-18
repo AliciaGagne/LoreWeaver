@@ -98,8 +98,8 @@ export default function ListeLieux({ idUnivers }) {
           Voir mes lieux
         </Link>
 
-        <Link to="/lieux/creer">
-          Ajouter un lieu
+        <Link to={`/lieux/creer?univers=${idUnivers}`}>
+            Ajouter un lieu
         </Link>
       </div>
     </section>

@@ -7,7 +7,7 @@ import Accueil from "./pages/Accueil";
 import Inscription from "./pages/Inscription";
 import Connexion from "./pages/Connexion";
 import PageIntrouvable from "./pages/PageIntrouvable";
-import MesUnivers from "./pages/MesUnivers";
+import TousUnivers from "./pages/TousUnivers.jsx";
 import CreerUnivers from "./pages/CreerUnivers";
 import DetailsUnivers from "./pages/DetailsUnivers.jsx";
 import ModifierUnivers from "./pages/ModifierUnivers.jsx";
@@ -24,6 +24,10 @@ import TousFactions from "./pages/TousFactions.jsx";
 import CreerFaction from "./pages/CreerFaction.jsx";
 import DetailsFaction from "./pages/DetailsFaction.jsx";
 import ModifierFaction from "./pages/ModifierFaction.jsx";
+import TousPersonnages from "./pages/TousPersonnages.jsx";
+import CreerPersonnage from "./pages/CreerPersonnage.jsx";
+import DetailsPersonnage from "./pages/DetailsPersonnage.jsx";
+import ModifierPersonnage from "./pages/ModifierPersonnage.jsx";
 
 import "./App.css";
 
@@ -44,7 +48,7 @@ function App() {
         <Route path="/" element={<Accueil />} />
         <Route path="/inscription" element={<Inscription />} />
         <Route path="/connexion" element={<Connexion />} />
-        <Route path="/mes-univers" element={<MesUnivers />} />
+        <Route path="/univers" element={<TousUnivers />} />
         <Route path="/univers/creer" element={<CreerUnivers />} />
         <Route path="/univers/:id" element={<DetailsUnivers />} />
         <Route path="/univers/:id/modifier" element={<ModifierUnivers />} />
@@ -61,6 +65,10 @@ function App() {
         <Route path="/factions/creer" element={<CreerFaction />} />
         <Route path="/factions/:idFaction" element={<DetailsFaction />} />
         <Route path="/factions/:idFaction/modifier" element={<ModifierFaction />} />
+        <Route path="/personnages" element={<TousPersonnages />} />
+        <Route path="/personnages/creer" element={<CreerPersonnage />}/>
+        <Route path="/personnages/:idPersonnage" element={<DetailsPersonnage />} />
+        <Route path="/personnages/:idPersonnage/modifier" element={<ModifierPersonnage />} />
         <Route path="*" element={<PageIntrouvable />} />
 
       </Routes>
