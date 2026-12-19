@@ -8,6 +8,10 @@ import {
   supprimerEvenement
 } from "../services/evenements.js";
 
+import {
+  listerPersonnagesEvenement
+} from "../services/pers-evenements.js";
+
 export default function DetailsEvenement() {
   const { idEven } = useParams();
   const navigate = useNavigate();
@@ -17,21 +21,32 @@ export default function DetailsEvenement() {
     chargement: chargementAuth
   } = useAuth();
 
+  // Informations générales de l'événement.
   const [evenement, setEvenement] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
+  // Personnages associés à l'événement.
+  const [associations, setAssociations] = useState([]);
+  const [chargementPersonnages, setChargementPersonnages] =
+    useState(true);
+  const [erreurPersonnages, setErreurPersonnages] =
+    useState("");
+
+  // Suppression de l'événement.
   const [suppression, setSuppression] = useState(false);
   const [erreurSuppression, setErreurSuppression] =
     useState("");
 
-  // Charger les informations de l'événement.
+  // Charger l'événement et ses personnages associés.
   useEffect(() => {
     if (chargementAuth) return;
 
     if (!utilisateur) {
       setEvenement(null);
+      setAssociations([]);
       setChargement(false);
+      setChargementPersonnages(false);
       return;
     }
 
@@ -39,24 +54,64 @@ export default function DetailsEvenement() {
 
     async function chargerEvenement() {
       setChargement(true);
-      setErreur("");
-      setEvenement(null);
+      setChargementPersonnages(true);
 
+      setErreur("");
+      setErreurPersonnages("");
+
+      setEvenement(null);
+      setAssociations([]);
+
+      // Charger les informations générales.
       try {
         const donnees = await obtenirEvenement(idEven);
 
-        if (actif) {
-          setEvenement(donnees.evenement);
+        if (!actif) return;
+
+        if (!donnees.evenement) {
+          throw new Error("Événement introuvable.");
         }
+
+        setEvenement(donnees.evenement);
 
       } catch (error) {
         if (actif) {
           setErreur(error.message);
+          setChargementPersonnages(false);
         }
+
+        return;
 
       } finally {
         if (actif) {
           setChargement(false);
+        }
+      }
+
+      // Charger les personnages associés.
+      try {
+        const donnees = await listerPersonnagesEvenement(
+          idEven
+        );
+
+        if (!Array.isArray(donnees.associations)) {
+          throw new Error(
+            "Format de la liste des associations inattendu."
+          );
+        }
+
+        if (actif) {
+          setAssociations(donnees.associations);
+        }
+
+      } catch (error) {
+        if (actif) {
+          setErreurPersonnages(error.message);
+        }
+
+      } finally {
+        if (actif) {
+          setChargementPersonnages(false);
         }
       }
     }
@@ -148,34 +203,40 @@ export default function DetailsEvenement() {
           <h1>{evenement.nom_even}</h1>
 
           <p>
-            <Link to={`/evenements/${evenement.id_even}/modifier`}>
+            <Link
+              to={`/evenements/${evenement.id_even}/modifier`}
+            >
               Modifier l'événement
             </Link>
           </p>
 
+          {/* Univers de l'événement. */}
           <section>
             <h2>Univers</h2>
 
             <p>
-              <Link to={`/univers/${evenement.univers.id_univers}`}>
+              <Link
+                to={`/univers/${evenement.univers.id_univers}`}
+              >
                 {evenement.univers.nom_univers}
               </Link>
             </p>
           </section>
 
-          <section>
-            {evenement.lieu && (
-              <section>
-                <h2>Lieu associé</h2>
-                <p>
-                  <Link to={`/lieux/${evenement.lieu.id_lieu}`}>
-                    {evenement.lieu.nom_lieu}
-                  </Link>
-                </p>
-              </section>
-            )}
-          </section>
+          {/* Lieu associé, s'il existe. */}
+          {evenement.lieu && (
+            <section>
+              <h2>Lieu associé</h2>
 
+              <p>
+                <Link to={`/lieux/${evenement.lieu.id_lieu}`}>
+                  {evenement.lieu.nom_lieu}
+                </Link>
+              </p>
+            </section>
+          )}
+
+          {/* Description de l'événement. */}
           <section>
             <h2>Description</h2>
 
@@ -185,41 +246,100 @@ export default function DetailsEvenement() {
             </p>
           </section>
 
-          <section>
-            {evenement.hist_even && (
-              <section>
+          {/* Histoire facultative. */}
+          {evenement.hist_even && (
+            <section>
+              <h2>Histoire</h2>
 
-                <h2>Histoire</h2>
-                <p>{evenement.hist_even}</p>
-              </section>
-            )}
-          </section>
+              <p>{evenement.hist_even}</p>
+            </section>
+          )}
 
-            {(evenement.date_fictive ||
+          {/* Informations chronologiques. */}
+          {(evenement.date_fictive ||
+            (
               evenement.ordre_chrono !== null &&
-              evenement.ordre_chrono !== undefined) && (
-              <section>
-                <h2>Chronologie</h2>
+              evenement.ordre_chrono !== undefined
+            )) && (
+            <section>
+              <h2>Chronologie</h2>
 
-                {evenement.date_fictive && (
+              {evenement.date_fictive && (
+                <p>
+                  <strong>Date fictive :</strong>{" "}
+                  {evenement.date_fictive}
+                </p>
+              )}
+
+              {evenement.ordre_chrono !== null &&
+                evenement.ordre_chrono !== undefined && (
                   <p>
-                    <strong>Date fictive :</strong>{" "}
-                    {evenement.date_fictive}
+                    <strong>Ordre chronologique :</strong>{" "}
+                    {evenement.ordre_chrono}
                   </p>
                 )}
-
-                {evenement.ordre_chrono !== null &&
-                  evenement.ordre_chrono !== undefined && (
-                    <p>
-                      <strong>Ordre chronologique :</strong>{" "}
-                      {evenement.ordre_chrono}
-                    </p>
-                )}
             </section>
+          )}
+
+          {/* Consultation des personnages associés. */}
+          <section aria-labelledby="titre-personnages-evenement">
+            <h2 id="titre-personnages-evenement">
+              Personnages associés
+            </h2>
+
+            {chargementPersonnages && (
+              <p>Chargement des personnages...</p>
             )}
 
-          <section>
+            {erreurPersonnages && (
+              <p role="alert">
+                Erreur lors du chargement des personnages :
+                {" "}
+                {erreurPersonnages}
+              </p>
+            )}
 
+            {!chargementPersonnages &&
+              !erreurPersonnages && (
+                <>
+                  {associations.length === 0 ? (
+                    <p>
+                      Aucun personnage associé à cet événement.
+                    </p>
+                  ) : (
+                    <ul className="liste-elements">
+                      {associations.map((association) => (
+                        <li
+                          key={association.id_pers}
+                          className="carte-element"
+                        >
+                          <h3>
+                            <Link
+                              to={`/personnages/${association.id_pers}`}
+                            >
+                              {association.personnage.nom_pers}
+                            </Link>
+                          </h3>
+
+                          {association.role_even && (
+                            <p>
+                              <strong>
+                                Rôle dans l'événement :
+                              </strong>
+                              {" "}
+                              {association.role_even}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+          </section>
+
+          {/* Suppression de l'événement. */}
+          <section>
             {erreurSuppression && (
               <p role="alert">
                 Erreur lors de la suppression :
