@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Link,
-  useNavigate,
-  useSearchParams
-} from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { creerLieu } from "../services/lieux.js";
@@ -13,13 +9,21 @@ export default function CreerLieu() {
   const navigate = useNavigate();
   const [parametres] = useSearchParams();
 
+  // Univers présélectionné dans l'URL.
   const universPreselectionne = parametres.get("univers");
 
-  const { utilisateur, chargement: chargementAuth } = useAuth();
+  const {
+    utilisateur,
+    chargement: chargementAuth
+  } = useAuth();
 
   // Univers disponibles.
   const [univers, setUnivers] = useState([]);
-  const [idUnivers, setIdUnivers] = useState(universInitial);
+
+  const [idUnivers, setIdUnivers] = useState(
+    universPreselectionne ?? ""
+  );
+
   const [chargementUnivers, setChargementUnivers] = useState(true);
 
   // Champs du formulaire.
@@ -49,9 +53,6 @@ export default function CreerLieu() {
 
       try {
         const donnees = await listerUnivers();
-
-        // Adapter cette propriété si la réponse de
-        // GET /api/univers utilise un autre nom.
         const liste = donnees.univers;
 
         if (!Array.isArray(liste)) {
@@ -63,10 +64,12 @@ export default function CreerLieu() {
         if (actif) {
           setUnivers(liste);
         }
+
       } catch (error) {
         if (actif) {
           setErreur(error.message);
         }
+
       } finally {
         if (actif) {
           setChargementUnivers(false);
@@ -81,10 +84,16 @@ export default function CreerLieu() {
     };
   }, [utilisateur, chargementAuth]);
 
+  // Gérer la création du lieu.
   async function gererSoumission(event) {
     event.preventDefault();
 
-    if (enregistrement) return;
+    if (
+      enregistrement ||
+      chargementUnivers
+    ) {
+      return;
+    }
 
     setErreur("");
 
@@ -117,15 +126,19 @@ export default function CreerLieu() {
       });
 
       // Retour à la gestion centralisée des lieux.
-      navigate(`/lieux?univers=${encodeURIComponent(id)}`);
+      navigate(
+        `/lieux?univers=${encodeURIComponent(id)}`
+      );
 
     } catch (error) {
       setErreur(error.message);
+
     } finally {
       setEnregistrement(false);
     }
   }
 
+  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -134,11 +147,14 @@ export default function CreerLieu() {
     );
   }
 
+  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
         <h2>Accès réservé</h2>
-        <p>Vous devez être connecté pour créer un lieu.</p>
+        <p>
+          Vous devez être connecté pour créer un lieu.
+        </p>
         <Link to="/connexion">Se connecter</Link>
       </main>
     );
@@ -149,7 +165,9 @@ export default function CreerLieu() {
       <h1>Créer un lieu</h1>
 
       <p>
-        <Link to="/lieux">Retour à mes lieux</Link>
+        <Link to="/lieux">
+          Retour à mes lieux
+        </Link>
       </p>
 
       <form onSubmit={gererSoumission}>
@@ -165,7 +183,7 @@ export default function CreerLieu() {
               setIdUnivers(event.target.value)
             }
             required
-            disabled={chargementUnivers}
+            disabled={chargementUnivers || enregistrement}
           >
             <option value="">
               Sélectionner un univers
@@ -196,6 +214,7 @@ export default function CreerLieu() {
             }
             maxLength={150}
             required
+            disabled={enregistrement}
           />
         </div>
 
@@ -211,6 +230,7 @@ export default function CreerLieu() {
               setDescription(event.target.value)
             }
             rows={4}
+            disabled={enregistrement}
           />
         </div>
 
@@ -226,23 +246,28 @@ export default function CreerLieu() {
               setHistoire(event.target.value)
             }
             rows={6}
+            disabled={enregistrement}
           />
         </div>
 
         {erreur && (
-          <p role="alert">Erreur : {erreur}</p>
-        )}
-
-        {!chargementUnivers && univers.length === 0 && !erreur && (
-          <p>
-            Vous devez créer un univers avant
-            de pouvoir y ajouter des lieux.
-            {" "}
-            <Link to="/univers/creer">
-              Créer un univers
-            </Link>
+          <p role="alert">
+            Erreur : {erreur}
           </p>
         )}
+
+        {!chargementUnivers &&
+          univers.length === 0 &&
+          !erreur && (
+            <p>
+              Vous devez créer un univers avant
+              de pouvoir y ajouter des lieux.
+              {" "}
+              <Link to="/univers/creer">
+                Créer un univers
+              </Link>
+            </p>
+          )}
 
         <button
           type="submit"
