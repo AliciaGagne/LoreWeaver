@@ -5,10 +5,10 @@ import { useAuth } from "../contexts/AuthContext.jsx";
 import { creerPersonnage } from "../services/personnages.js";
 import { listerUnivers } from "../services/univers.js";
 import { listerFactions } from "../services/factions.js";
+import { listerEvenements } from "../services/evenements.js";
 
 export default function CreerPersonnage() {
   const navigate = useNavigate();
-
   const [parametres] = useSearchParams();
   const universInitial = parametres.get("univers") ?? "";
 
@@ -27,24 +27,31 @@ export default function CreerPersonnage() {
   const [description, setDescription] = useState("");
   const [histoire, setHistoire] = useState("");
 
-  // Factions disponibles dans l'univers.
+  // Factions disponibles et sélectionnées.
   const [factions, setFactions] = useState([]);
   const [chargementFactions, setChargementFactions] =
     useState(false);
   const [erreurFactions, setErreurFactions] = useState("");
-
-  // Factions associées au personnage.
   const [associations, setAssociations] = useState([]);
-
-  // Champs pour ajouter une faction.
   const [idFactionAjouter, setIdFactionAjouter] = useState("");
   const [roleFactionAjouter, setRoleFactionAjouter] = useState("");
+
+  // Événements disponibles et sélectionnés.
+  const [evenements, setEvenements] = useState([]);
+  const [chargementEvenements, setChargementEvenements] =
+    useState(false);
+  const [erreurEvenements, setErreurEvenements] = useState("");
+  const [associationsEvenements, setAssociationsEvenements] =
+    useState([]);
+  const [idEvenementAjouter, setIdEvenementAjouter] = useState("");
+  const [roleEvenementAjouter, setRoleEvenementAjouter] =
+    useState("");
 
   // États du formulaire.
   const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState("");
 
-  // Charger les univers actifs de l'utilisateur.
+  // Charger les univers de l'utilisateur.
   useEffect(() => {
     if (chargementAuth) return;
 
@@ -62,27 +69,18 @@ export default function CreerPersonnage() {
 
       try {
         const donnees = await listerUnivers();
-        const liste = donnees.univers;
 
-        if (!Array.isArray(liste)) {
+        if (!Array.isArray(donnees.univers)) {
           throw new Error(
             "Format de la liste des univers inattendu."
           );
         }
 
-        if (actif) {
-          setUnivers(liste);
-        }
-
+        if (actif) setUnivers(donnees.univers);
       } catch (error) {
-        if (actif) {
-          setErreur(error.message);
-        }
-
+        if (actif) setErreur(error.message);
       } finally {
-        if (actif) {
-          setChargementUnivers(false);
-        }
+        if (actif) setChargementUnivers(false);
       }
     }
 
@@ -120,19 +118,11 @@ export default function CreerPersonnage() {
           );
         }
 
-        if (actif) {
-          setFactions(donnees.factions);
-        }
-
+        if (actif) setFactions(donnees.factions);
       } catch (error) {
-        if (actif) {
-          setErreurFactions(error.message);
-        }
-
+        if (actif) setErreurFactions(error.message);
       } finally {
-        if (actif) {
-          setChargementFactions(false);
-        }
+        if (actif) setChargementFactions(false);
       }
     }
 
@@ -143,7 +133,49 @@ export default function CreerPersonnage() {
     };
   }, [idUnivers, utilisateur, chargementAuth]);
 
-  // Factions qui ne sont pas encore associées.
+  // Charger les événements de l'univers sélectionné.
+  useEffect(() => {
+    let actif = true;
+
+    setEvenements([]);
+    setAssociationsEvenements([]);
+    setIdEvenementAjouter("");
+    setRoleEvenementAjouter("");
+    setErreurEvenements("");
+
+    if (chargementAuth || !utilisateur || !idUnivers) {
+      setChargementEvenements(false);
+      return;
+    }
+
+    async function chargerEvenements() {
+      setChargementEvenements(true);
+
+      try {
+        const donnees = await listerEvenements(idUnivers);
+
+        if (!Array.isArray(donnees.evenements)) {
+          throw new Error(
+            "Format de la liste des événements inattendu."
+          );
+        }
+
+        if (actif) setEvenements(donnees.evenements);
+      } catch (error) {
+        if (actif) setErreurEvenements(error.message);
+      } finally {
+        if (actif) setChargementEvenements(false);
+      }
+    }
+
+    chargerEvenements();
+
+    return () => {
+      actif = false;
+    };
+  }, [idUnivers, utilisateur, chargementAuth]);
+
+  // Factions qui ne sont pas encore sélectionnées.
   const factionsDisponibles = factions.filter(
     (faction) =>
       !associations.some(
@@ -152,7 +184,16 @@ export default function CreerPersonnage() {
       )
   );
 
-  // Ajouter une faction avec la fonction du personnage.
+  // Événements qui ne sont pas encore sélectionnés.
+  const evenementsDisponibles = evenements.filter(
+    (evenement) =>
+      !associationsEvenements.some(
+        (association) =>
+          association.id_even === evenement.id_even
+      )
+  );
+
+  // Ajouter une faction.
   function ajouterFaction() {
     const id = Number(idFactionAjouter);
 
@@ -177,37 +218,81 @@ export default function CreerPersonnage() {
       }
     ]);
 
-    // Réinitialiser les champs pour l'ajout suivant.
     setIdFactionAjouter("");
     setRoleFactionAjouter("");
     setErreur("");
   }
 
-  // Retirer une faction de la sélection.
   function retirerFaction(idFaction) {
     setAssociations((precedentes) =>
       precedentes.filter(
-        (association) =>
-          association.id_faction !== idFaction
+        (association) => association.id_faction !== idFaction
       )
     );
   }
 
-  // Modifier la fonction du personnage dans une faction.
-  function modifierRole(idFaction, role) {
+  function modifierRoleFaction(idFaction, role) {
     setAssociations((precedentes) =>
       precedentes.map((association) =>
         association.id_faction === idFaction
-          ? {
-              ...association,
-              role_faction: role
-            }
+          ? { ...association, role_faction: role }
           : association
       )
     );
   }
 
-  // Enregistrer le personnage et ses factions.
+  // Ajouter un événement et son rôle facultatif.
+  function ajouterEvenement() {
+    const id = Number(idEvenementAjouter);
+
+    const evenement = evenementsDisponibles.find(
+      (element) => element.id_even === id
+    );
+
+    if (!evenement) {
+      setErreur("Veuillez sélectionner un événement.");
+      return;
+    }
+
+    if (roleEvenementAjouter.trim().length > 100) {
+      setErreur(
+        "Le rôle dans un événement ne peut pas dépasser 100 caractères."
+      );
+      return;
+    }
+
+    setAssociationsEvenements((precedentes) => [
+      ...precedentes,
+      {
+        id_even: evenement.id_even,
+        role_even: roleEvenementAjouter.trim()
+      }
+    ]);
+
+    setIdEvenementAjouter("");
+    setRoleEvenementAjouter("");
+    setErreur("");
+  }
+
+  function retirerEvenement(idEvenement) {
+    setAssociationsEvenements((precedentes) =>
+      precedentes.filter(
+        (association) => association.id_even !== idEvenement
+      )
+    );
+  }
+
+  function modifierRoleEvenement(idEvenement, role) {
+    setAssociationsEvenements((precedentes) =>
+      precedentes.map((association) =>
+        association.id_even === idEvenement
+          ? { ...association, role_even: role }
+          : association
+      )
+    );
+  }
+
+  // Enregistrer le personnage, ses factions et événements.
   async function gererSoumission(event) {
     event.preventDefault();
 
@@ -215,7 +300,9 @@ export default function CreerPersonnage() {
       enregistrement ||
       chargementUnivers ||
       chargementFactions ||
-      erreurFactions
+      chargementEvenements ||
+      erreurFactions ||
+      erreurEvenements
     ) {
       return;
     }
@@ -251,6 +338,18 @@ export default function CreerPersonnage() {
       return;
     }
 
+    if (
+      associationsEvenements.some(
+        (association) =>
+          association.role_even.trim().length > 100
+      )
+    ) {
+      setErreur(
+        "Le rôle dans un événement ne peut pas dépasser 100 caractères."
+      );
+      return;
+    }
+
     setEnregistrement(true);
 
     try {
@@ -261,8 +360,12 @@ export default function CreerPersonnage() {
 
         factions: associations.map((association) => ({
           id_faction: association.id_faction,
-          role_faction:
-            association.role_faction.trim() || null
+          role_faction: association.role_faction.trim() || null
+        })),
+
+        evenements: associationsEvenements.map((association) => ({
+          id_even: association.id_even,
+          role_even: association.role_even.trim() || null
         }))
       });
 
@@ -272,7 +375,6 @@ export default function CreerPersonnage() {
 
     } catch (error) {
       setErreur(error.message);
-
     } finally {
       setEnregistrement(false);
     }
@@ -310,10 +412,7 @@ export default function CreerPersonnage() {
 
       <form onSubmit={gererSoumission}>
         <div>
-          <label htmlFor="univers-personnage">
-            Univers *
-          </label>
-
+          <label htmlFor="univers-personnage">Univers *</label>
           <select
             id="univers-personnage"
             value={idUnivers}
@@ -323,10 +422,7 @@ export default function CreerPersonnage() {
             required
             disabled={chargementUnivers || enregistrement}
           >
-            <option value="">
-              Sélectionner un univers
-            </option>
-
+            <option value="">Sélectionner un univers</option>
             {univers.map((element) => (
               <option
                 key={element.id_univers}
@@ -342,7 +438,6 @@ export default function CreerPersonnage() {
           <label htmlFor="nom-personnage">
             Nom du personnage *
           </label>
-
           <input
             id="nom-personnage"
             type="text"
@@ -352,6 +447,7 @@ export default function CreerPersonnage() {
             }
             maxLength={150}
             required
+            disabled={enregistrement}
           />
         </div>
 
@@ -359,7 +455,6 @@ export default function CreerPersonnage() {
           <label htmlFor="description-personnage">
             Description
           </label>
-
           <textarea
             id="description-personnage"
             value={description}
@@ -367,6 +462,7 @@ export default function CreerPersonnage() {
               setDescription(event.target.value)
             }
             rows={4}
+            disabled={enregistrement}
           />
         </div>
 
@@ -374,7 +470,6 @@ export default function CreerPersonnage() {
           <label htmlFor="histoire-personnage">
             Histoire du personnage
           </label>
-
           <textarea
             id="histoire-personnage"
             value={histoire}
@@ -382,14 +477,15 @@ export default function CreerPersonnage() {
               setHistoire(event.target.value)
             }
             rows={6}
+            disabled={enregistrement}
           />
         </div>
 
+        {/* Factions associées. */}
         <section aria-labelledby="titre-factions-personnage">
           <h2 id="titre-factions-personnage">
             Factions associées
           </h2>
-
           <p>
             Factions auxquelles appartiendra ce personnage
             après sa création.
@@ -411,8 +507,7 @@ export default function CreerPersonnage() {
                     className="carte-element"
                   >
                     <h3>
-                      {faction?.nom_faction ??
-                        "Faction introuvable"}
+                      {faction?.nom_faction ?? "Faction introuvable"}
                     </h3>
 
                     <div>
@@ -421,7 +516,6 @@ export default function CreerPersonnage() {
                       >
                         Fonction dans la faction
                       </label>
-
                       <input
                         id={`role-faction-${association.id_faction}`}
                         type="text"
@@ -429,7 +523,7 @@ export default function CreerPersonnage() {
                         maxLength={100}
                         disabled={enregistrement}
                         onChange={(event) =>
-                          modifierRole(
+                          modifierRoleFaction(
                             association.id_faction,
                             event.target.value
                           )
@@ -455,53 +549,32 @@ export default function CreerPersonnage() {
         </section>
 
         <section aria-labelledby="titre-ajouter-faction">
-          <h2 id="titre-ajouter-faction">
-            Ajouter une faction
-          </h2>
-
+          <h2 id="titre-ajouter-faction">Ajouter une faction</h2>
           <p>
-            Sélectionnez une faction et précisez la fonction
-            du personnage avant de l'ajouter.
+            Sélectionnez une faction et précisez sa fonction
+            avant de l'ajouter.
           </p>
 
           {!idUnivers && (
-            <p>
-              Sélectionnez un univers pour afficher
-              ses factions.
-            </p>
+            <p>Sélectionnez un univers pour afficher ses factions.</p>
           )}
-
-          {chargementFactions && (
-            <p>Chargement des factions...</p>
-          )}
-
+          {chargementFactions && <p>Chargement des factions...</p>}
           {erreurFactions && (
             <p role="alert">
               Erreur lors du chargement des factions :
-              {" "}
-              {erreurFactions}
+              {" "}{erreurFactions}
             </p>
           )}
-
-          {idUnivers &&
-            !chargementFactions &&
-            !erreurFactions &&
-            factionsDisponibles.length === 0 && (
-              <p>
-                Aucune autre faction disponible.
-              </p>
+          {idUnivers && !chargementFactions &&
+            !erreurFactions && factionsDisponibles.length === 0 && (
+              <p>Aucune autre faction disponible.</p>
             )}
 
-          {idUnivers &&
-            !chargementFactions &&
-            !erreurFactions &&
-            factionsDisponibles.length > 0 && (
+          {idUnivers && !chargementFactions &&
+            !erreurFactions && factionsDisponibles.length > 0 && (
               <div>
                 <div>
-                  <label htmlFor="faction-ajouter">
-                    Faction
-                  </label>
-
+                  <label htmlFor="faction-ajouter">Faction</label>
                   <select
                     id="faction-ajouter"
                     value={idFactionAjouter}
@@ -510,10 +583,7 @@ export default function CreerPersonnage() {
                       setIdFactionAjouter(event.target.value)
                     }
                   >
-                    <option value="">
-                      Sélectionner une faction
-                    </option>
-
+                    <option value="">Sélectionner une faction</option>
                     {factionsDisponibles.map((faction) => (
                       <option
                         key={faction.id_faction}
@@ -529,7 +599,6 @@ export default function CreerPersonnage() {
                   <label htmlFor="role-faction-ajouter">
                     Fonction dans la faction (facultatif)
                   </label>
-
                   <input
                     id="role-faction-ajouter"
                     type="text"
@@ -545,10 +614,7 @@ export default function CreerPersonnage() {
 
                 <button
                   type="button"
-                  disabled={
-                    enregistrement ||
-                    !idFactionAjouter
-                  }
+                  disabled={enregistrement || !idFactionAjouter}
                   onClick={ajouterFaction}
                 >
                   Ajouter la faction
@@ -557,19 +623,170 @@ export default function CreerPersonnage() {
             )}
         </section>
 
-        {erreur && (
-          <p role="alert">
-            Erreur : {erreur}
+        {/* Événements associés. */}
+        <section aria-labelledby="titre-evenements-personnage">
+          <h2 id="titre-evenements-personnage">
+            Événements associés
+          </h2>
+          <p>
+            Événements auxquels participera ce personnage
+            après sa création.
           </p>
+
+          {associationsEvenements.length === 0 ? (
+            <p>Aucun événement sélectionné.</p>
+          ) : (
+            <ul className="liste-elements">
+              {associationsEvenements.map((association) => {
+                const evenement = evenements.find(
+                  (element) =>
+                    element.id_even === association.id_even
+                );
+
+                return (
+                  <li
+                    key={association.id_even}
+                    className="carte-element"
+                  >
+                    <h3>
+                      {evenement?.nom_even ?? "Événement introuvable"}
+                    </h3>
+
+                    <div>
+                      <label
+                        htmlFor={`role-even-${association.id_even}`}
+                      >
+                        Rôle dans l'événement
+                      </label>
+                      <input
+                        id={`role-even-${association.id_even}`}
+                        type="text"
+                        value={association.role_even}
+                        maxLength={100}
+                        disabled={enregistrement}
+                        onChange={(event) =>
+                          modifierRoleEvenement(
+                            association.id_even,
+                            event.target.value
+                          )
+                        }
+                        placeholder="Ex. : Commandante, témoin"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={enregistrement}
+                      onClick={() =>
+                        retirerEvenement(association.id_even)
+                      }
+                    >
+                      Retirer
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="titre-ajouter-evenement">
+          <h2 id="titre-ajouter-evenement">
+            Ajouter un événement
+          </h2>
+          <p>
+            Sélectionnez un événement et indiquez le rôle
+            du personnage avant de l'ajouter.
+          </p>
+
+          {!idUnivers && (
+            <p>
+              Sélectionnez un univers pour afficher ses événements.
+            </p>
+          )}
+          {chargementEvenements && (
+            <p>Chargement des événements...</p>
+          )}
+          {erreurEvenements && (
+            <p role="alert">
+              Erreur lors du chargement des événements :
+              {" "}{erreurEvenements}
+            </p>
+          )}
+          {idUnivers && !chargementEvenements &&
+            !erreurEvenements &&
+            evenementsDisponibles.length === 0 && (
+              <p>Aucun autre événement disponible.</p>
+            )}
+
+          {idUnivers && !chargementEvenements &&
+            !erreurEvenements &&
+            evenementsDisponibles.length > 0 && (
+              <div>
+                <div>
+                  <label htmlFor="evenement-ajouter">
+                    Événement
+                  </label>
+                  <select
+                    id="evenement-ajouter"
+                    value={idEvenementAjouter}
+                    disabled={enregistrement}
+                    onChange={(event) =>
+                      setIdEvenementAjouter(event.target.value)
+                    }
+                  >
+                    <option value="">
+                      Sélectionner un événement
+                    </option>
+                    {evenementsDisponibles.map((evenement) => (
+                      <option
+                        key={evenement.id_even}
+                        value={evenement.id_even}
+                      >
+                        {evenement.nom_even}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="role-evenement-ajouter">
+                    Rôle dans l'événement (facultatif)
+                  </label>
+                  <input
+                    id="role-evenement-ajouter"
+                    type="text"
+                    value={roleEvenementAjouter}
+                    maxLength={100}
+                    disabled={enregistrement}
+                    onChange={(event) =>
+                      setRoleEvenementAjouter(event.target.value)
+                    }
+                    placeholder="Ex. : Éclaireur, invitée"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={enregistrement || !idEvenementAjouter}
+                  onClick={ajouterEvenement}
+                >
+                  Ajouter l'événement
+                </button>
+              </div>
+            )}
+        </section>
+
+        {erreur && (
+          <p role="alert">Erreur : {erreur}</p>
         )}
 
         {!chargementUnivers &&
           univers.length === 0 &&
           !erreur && (
             <p>
-              Vous devez créer un univers avant
-              de pouvoir y ajouter des personnages.
-              {" "}
+              Vous devez créer un univers avant de pouvoir
+              y ajouter des personnages.{" "}
               <Link to="/univers/creer">
                 Créer un univers
               </Link>
@@ -582,7 +799,9 @@ export default function CreerPersonnage() {
             enregistrement ||
             chargementUnivers ||
             chargementFactions ||
+            chargementEvenements ||
             Boolean(erreurFactions) ||
+            Boolean(erreurEvenements) ||
             univers.length === 0
           }
         >

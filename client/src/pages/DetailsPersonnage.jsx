@@ -12,6 +12,10 @@ import {
   listerFactionsPersonnage
 } from "../services/pers-factions.js";
 
+import {
+  listerEvenementsPersonnage
+} from "../services/pers-evenements.js";
+
 export default function DetailsPersonnage() {
   const { idPersonnage } = useParams();
   const navigate = useNavigate();
@@ -21,29 +25,42 @@ export default function DetailsPersonnage() {
     chargement: chargementAuth
   } = useAuth();
 
+  // Informations générales du personnage.
   const [personnage, setPersonnage] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
   // Factions associées au personnage.
-  const [associations, setAssociations] = useState([]);
-  const [chargementFactions, setChargementFactions] = useState(true);
+  const [associationsFactions, setAssociationsFactions] =
+    useState([]);
+  const [chargementFactions, setChargementFactions] =
+    useState(true);
   const [erreurFactions, setErreurFactions] = useState("");
+
+  // Événements associés au personnage.
+  const [associationsEvenements, setAssociationsEvenements] =
+    useState([]);
+  const [chargementEvenements, setChargementEvenements] =
+    useState(true);
+  const [erreurEvenements, setErreurEvenements] = useState("");
 
   // Suppression du personnage.
   const [suppression, setSuppression] = useState(false);
   const [erreurSuppression, setErreurSuppression] =
     useState("");
 
-  // Charger les informations du personnage et ses factions.
+  // Charger le personnage et ses associations.
   useEffect(() => {
     if (chargementAuth) return;
 
     if (!utilisateur) {
       setPersonnage(null);
-      setAssociations([]);
+      setAssociationsFactions([]);
+      setAssociationsEvenements([]);
+
       setChargement(false);
       setChargementFactions(false);
+      setChargementEvenements(false);
       return;
     }
 
@@ -52,13 +69,17 @@ export default function DetailsPersonnage() {
     async function chargerPersonnage() {
       setChargement(true);
       setChargementFactions(true);
+      setChargementEvenements(true);
 
       setErreur("");
       setErreurFactions("");
+      setErreurEvenements("");
 
       setPersonnage(null);
-      setAssociations([]);
+      setAssociationsFactions([]);
+      setAssociationsEvenements([]);
 
+      // Charger les informations générales du personnage.
       try {
         const donnees = await obtenirPersonnage(idPersonnage);
 
@@ -70,6 +91,7 @@ export default function DetailsPersonnage() {
         if (actif) {
           setErreur(error.message);
           setChargementFactions(false);
+          setChargementEvenements(false);
         }
 
         return;
@@ -80,24 +102,68 @@ export default function DetailsPersonnage() {
         }
       }
 
-      // Charger les factions uniquement si le personnage existe.
-      try {
-        const donnees = await listerFactionsPersonnage(idPersonnage);
+      // Charger les factions et événements indépendamment.
+      // Une erreur dans l'une des listes ne bloque pas l'autre.
+      async function chargerFactions() {
+        try {
+          const donnees = await listerFactionsPersonnage(
+            idPersonnage
+          );
 
-        if (actif) {
-          setAssociations(donnees.associations);
-        }
+          if (!Array.isArray(donnees.associations)) {
+            throw new Error(
+              "Format de la liste des factions inattendu."
+            );
+          }
 
-      } catch (error) {
-        if (actif) {
-          setErreurFactions(error.message);
-        }
+          if (actif) {
+            setAssociationsFactions(donnees.associations);
+          }
 
-      } finally {
-        if (actif) {
-          setChargementFactions(false);
+        } catch (error) {
+          if (actif) {
+            setErreurFactions(error.message);
+          }
+
+        } finally {
+          if (actif) {
+            setChargementFactions(false);
+          }
         }
       }
+
+      async function chargerEvenements() {
+        try {
+          const donnees = await listerEvenementsPersonnage(
+            idPersonnage
+          );
+
+          if (!Array.isArray(donnees.associations)) {
+            throw new Error(
+              "Format de la liste des événements inattendu."
+            );
+          }
+
+          if (actif) {
+            setAssociationsEvenements(donnees.associations);
+          }
+
+        } catch (error) {
+          if (actif) {
+            setErreurEvenements(error.message);
+          }
+
+        } finally {
+          if (actif) {
+            setChargementEvenements(false);
+          }
+        }
+      }
+
+      await Promise.all([
+        chargerFactions(),
+        chargerEvenements()
+      ]);
     }
 
     chargerPersonnage();
@@ -217,6 +283,7 @@ export default function DetailsPersonnage() {
             </section>
           )}
 
+          {/* Factions du personnage. */}
           <section>
             <h2>Factions associées</h2>
 
@@ -234,13 +301,13 @@ export default function DetailsPersonnage() {
 
             {!chargementFactions && !erreurFactions && (
               <>
-                {associations.length === 0 ? (
+                {associationsFactions.length === 0 ? (
                   <p>
                     Ce personnage n'appartient à aucune faction.
                   </p>
                 ) : (
                   <ul className="liste-elements">
-                    {associations.map((association) => (
+                    {associationsFactions.map((association) => (
                       <li
                         key={association.id_faction}
                         className="carte-element"
@@ -267,6 +334,59 @@ export default function DetailsPersonnage() {
             )}
           </section>
 
+          {/* Événements du personnage. */}
+          <section>
+            <h2>Événements associés</h2>
+
+            {chargementEvenements && (
+              <p>Chargement des événements...</p>
+            )}
+
+            {erreurEvenements && (
+              <p role="alert">
+                Erreur lors du chargement des événements :
+                {" "}
+                {erreurEvenements}
+              </p>
+            )}
+
+            {!chargementEvenements && !erreurEvenements && (
+              <>
+                {associationsEvenements.length === 0 ? (
+                  <p>
+                    Ce personnage n'est associé à aucun événement.
+                  </p>
+                ) : (
+                  <ul className="liste-elements">
+                    {associationsEvenements.map((association) => (
+                      <li
+                        key={association.id_even}
+                        className="carte-element"
+                      >
+                        <h3>
+                          <Link
+                            to={`/evenements/${association.id_even}`}
+                          >
+                            {association.evenement.nom_even}
+                          </Link>
+                        </h3>
+
+                        {association.role_even && (
+                          <p>
+                            <strong>Rôle dans l'événement :</strong>
+                            {" "}
+                            {association.role_even}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Suppression du personnage. */}
           <section>
             <h2>Suppression</h2>
 
