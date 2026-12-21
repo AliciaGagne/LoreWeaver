@@ -29,6 +29,7 @@ import {
   routesPersonnagesEvenements,
   routesPersEvenements
 } from "./routes/pers-evenements.routes.js";
+import { routesRelations } from "./routes/relations.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
 import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
 import {
@@ -86,6 +87,7 @@ app.use("/api/associations/personnages-factions",  routesPersFactions);
 app.use("/api/evenements",  routesEvenementsPersonnages);
 app.use("/api/personnages",  routesPersonnagesEvenements);
 app.use("/api/associations/personnages-evenements",  routesPersEvenements);
+app.use("/api/personnages", routesRelations);
 
 // Servir React en production
 if (process.env.NODE_ENV === "production") {
