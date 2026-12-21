@@ -113,62 +113,71 @@ export function createUniversHandlers({ getPrisma }) {
   }
 
  
-  // GET /api/univers/:id
-  async function consulterUnivers(req, res, next) {
-    try {
-      const idUnivers = Number(req.params.id);
+// GET /api/univers/:id
+async function consulterUnivers(req, res, next) {
+  try {
+    const idUnivers = Number(req.params.id);
 
-      // Vérifier que l'identifiant est un entier positif.
-      if (!Number.isSafeInteger(idUnivers) || idUnivers <= 0) {
-        return res.status(400).json({
-          error: "Identifiant d'univers invalide."
-        });
-      }
-
-      const prisma = await getPrisma();
-
-      const univers = await prisma.univers.findFirst({
-        where: {
-          id_univers: idUnivers,
-          OR: [
-            { id_user: req.session.userId },
-            {
-              est_public: true,
-              date_archivage: null
-            }
-          ]
-        },
-        select: {
-          id_univers: true,
-          id_user: true,
-          nom_univers: true,
-          desc_univers: true,
-          histoire_univers: true,
-          est_public: true,
-          date_creation: true
-        }
+    // Vérifier que l'identifiant est un entier positif.
+    if (
+      !Number.isSafeInteger(idUnivers) ||
+      idUnivers <= 0 ||
+      idUnivers > 2147483647
+    ) {
+      return res.status(400).json({
+        error: "Identifiant d'univers invalide."
       });
-
-      if (!univers) {
-        return res.status(404).json({
-          error: "Univers introuvable."
-        });
-      }
-
-      // Déterminer si l'utilisateur connecté est propriétaire.
-      const { id_user, ...informationsUnivers } = univers;
-
-      return res.status(200).json({
-        univers: {
-          ...informationsUnivers,
-          est_proprietaire: id_user === req.session.userId
-        }
-      });
-
-    } catch (error) {
-      next(error);
     }
+
+    const prisma = await getPrisma();
+
+    const univers = await prisma.univers.findFirst({
+      where: {
+        id_univers: idUnivers,
+
+        OR: [
+          {
+            id_user: req.session.userId
+          },
+          {
+            est_public: true,
+            date_archivage: null
+          }
+        ]
+      },
+
+      select: {
+        id_univers: true,
+        id_user: true,
+        nom_univers: true,
+        desc_univers: true,
+        histoire_univers: true,
+        est_public: true,
+        date_creation: true,
+        date_archivage: true
+      }
+    });
+
+    if (!univers) {
+      return res.status(404).json({
+        error: "Univers introuvable."
+      });
+    }
+
+    // Déterminer si l'utilisateur connecté est propriétaire.
+    const { id_user, ...informationsUnivers } = univers;
+
+    return res.status(200).json({
+      univers: {
+        ...informationsUnivers,
+        est_proprietaire: id_user === req.session.userId
+      }
+    });
+
+  } catch (error) {
+    next(error);
   }
+}
   
 
 async function modifierUnivers(req, res, next) {
@@ -432,8 +441,7 @@ async function modifierUnivers(req, res, next) {
       next(error);
     }
   }
-
-
+  
   // DELETE /api/univers/:id/definitif
   async function supprimerUniversDefinitivement(req, res, next) {
     try {
@@ -447,65 +455,11 @@ async function modifierUnivers(req, res, next) {
 
       const prisma = await getPrisma();
 
-      const suppressionEffectuee = await prisma.$transaction(
-        async (tx) => {
-          // Vérifier que l'univers est archivé
-          // et appartient à l'utilisateur connecté.
-          const univers = await tx.univers.findFirst({
-            where: {
-              id_univers: idUnivers,
-              id_user: req.session.userId,
-              date_archivage: {
-                not: null
-              }
-            },
-            select: {
-              id_univers: true
-            }
-          });
-
-          if (!univers) {
-            return false;
-          }
-
-          // Supprimer d'abord les données dépendantes.
-          // Les tables de liaison sont supprimées
-          // automatiquement grâce aux relations Cascade.
-          await tx.evenement.deleteMany({
-            where: { id_univers: idUnivers }
-          });
-
-          await tx.faction.deleteMany({
-            where: { id_univers: idUnivers }
-          });
-
-          await tx.lieu.deleteMany({
-            where: { id_univers: idUnivers }
-          });
-
-          await tx.personnage.deleteMany({
-            where: { id_univers: idUnivers }
-          });
-
-          // Supprimer l'univers seulement s'il est
-          // toujours archivé et appartient au propriétaire.
-          const resultat = await tx.univers.deleteMany({
-            where: {
-              id_univers: idUnivers,
-              id_user: req.session.userId,
-              date_archivage: {
-                not: null
-              }
-            }
-          });
-
-          if (resultat.count !== 1) {
-            throw new Error(
-              "La suppression de l'univers n'a pas abouti."
-            );
-          }
-
-          return true;
+      const suppressionEffectuee = await supprimerUniversArchive(
+        prisma,
+        {
+          idUnivers,
+          idUtilisateur: req.session.userId
         }
       );
 
@@ -523,6 +477,7 @@ async function modifierUnivers(req, res, next) {
       next(error);
     }
   }
+
 
 
   return {

@@ -175,7 +175,7 @@ export function createEvenementsHandlers({ getPrisma }) {
     return lieu !== null;
   }
 
-  // Lister les événements d'un univers.
+  // Lister les événements d'un univers accessible.
   async function listerEvenements(req, res, next) {
     try {
       const idUnivers = identifiantValide(req.params.id);
@@ -188,11 +188,40 @@ export function createEvenementsHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
-      const univers = await obtenirUniversAutorise(
-        prisma,
-        idUnivers,
-        req.session.userId
-      );
+      const univers = await prisma.univers.findFirst({
+        where: {
+          id_univers: idUnivers,
+          date_archivage: null,
+
+          OR: [
+            { id_user: req.session.userId },
+            { est_public: true }
+          ]
+        },
+
+        select: {
+          id_user: true,
+
+          evenement: {
+            orderBy: [
+              { id_univers: "asc" },
+              { ordre_chrono: "asc" },
+              { id_even: "asc" }
+            ],
+
+            select: {
+              id_even: true,
+              id_univers: true,
+              id_lieu: true,
+              nom_even: true,
+              desc_even: true,
+              hist_even: true,
+              date_fictive: true,
+              ordre_chrono: true
+            }
+          }
+        }
+      });
 
       if (!univers) {
         return res.status(404).json({
@@ -200,28 +229,11 @@ export function createEvenementsHandlers({ getPrisma }) {
         });
       }
 
-      const evenements = await prisma.evenement.findMany({
-        where: {
-          id_univers: idUnivers
-        },
-        orderBy: [
-          { id_univers: "asc" },
-          { ordre_chrono: "asc" },
-          { id_even: "asc" }
-        ],
-        select: {
-          id_even: true,
-          id_univers: true,
-          id_lieu: true,
-          nom_even: true,
-          desc_even: true,
-          hist_even: true,
-          date_fictive: true,
-          ordre_chrono: true
-        }
+      return res.status(200).json({
+        evenements: univers.evenement,
+        est_proprietaire:
+          univers.id_user === req.session.userId
       });
-
-      return res.status(200).json({ evenements });
 
     } catch (error) {
       next(error);
@@ -498,10 +510,12 @@ export function createEvenementsHandlers({ getPrisma }) {
     }
   }
 
-  // Consulter un événement.
+  // Consulter un événement d'un univers accessible.
   async function consulterEvenement(req, res, next) {
     try {
-      const idEven = identifiantValide(req.params.idEven);
+      const idEven = identifiantValide(
+        req.params.idEven
+      );
 
       if (idEven === null) {
         return res.status(400).json({
@@ -514,13 +528,19 @@ export function createEvenementsHandlers({ getPrisma }) {
       const evenement = await prisma.evenement.findFirst({
         where: {
           id_even: idEven,
+
           univers: {
             is: {
-              id_user: req.session.userId,
-              date_archivage: null
+              date_archivage: null,
+
+              OR: [
+                { id_user: req.session.userId },
+                { est_public: true }
+              ]
             }
           }
         },
+
         select: {
           id_even: true,
           id_univers: true,
@@ -530,16 +550,20 @@ export function createEvenementsHandlers({ getPrisma }) {
           hist_even: true,
           date_fictive: true,
           ordre_chrono: true,
+
           lieu: {
             select: {
               id_lieu: true,
+              id_univers: true,
               nom_lieu: true
             }
           },
+
           univers: {
             select: {
               id_univers: true,
-              nom_univers: true
+              nom_univers: true,
+              id_user: true
             }
           }
         }
@@ -551,15 +575,39 @@ export function createEvenementsHandlers({ getPrisma }) {
         });
       }
 
-      return res.status(200).json({ evenement });
+      const {
+        id_user,
+        ...informationsUnivers
+      } = evenement.univers;
+
+      // Ne retourner le lieu que s'il appartient
+      // au même univers que l'événement.
+      const lieuAccessible =
+        evenement.lieu &&
+        evenement.lieu.id_univers === evenement.id_univers
+          ? {
+              id_lieu: evenement.lieu.id_lieu,
+              nom_lieu: evenement.lieu.nom_lieu
+            }
+          : null;
+
+      return res.status(200).json({
+        evenement: {
+          ...evenement,
+          id_lieu: lieuAccessible?.id_lieu ?? null,
+          lieu: lieuAccessible,
+          univers: informationsUnivers,
+          est_proprietaire:
+            id_user === req.session.userId
+        }
+      });
 
     } catch (error) {
       next(error);
     }
   }
 
-  // Modifier un événement et, si demandées,
-  // remplacer ses associations avec des personnages.
+  // Modifier un événement et, si demandées, remplacer ses associations avec des personnages.
   async function modifierEvenement(req, res, next) {
     try {
       const idEven = identifiantValide(req.params.idEven);

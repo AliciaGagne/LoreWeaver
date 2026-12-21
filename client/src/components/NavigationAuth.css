@@ -1,122 +1,81 @@
-/* Conteneur de menu de profil */
+/* Conteneur du profil utilisateur */
 
 .profil-container {
-    position: relative;
     display: flex;
-    align-items: center;
-}
-
-/* Bouton rond avec icone */
-
-.profile-bouton {
-    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
 
-    width: 44px;
-    height: 44px;
+    gap: 3px;
+    margin-left: 16px;
+    padding-left: 16px;
 
-    border: 1px solid #d1d5db;
-    border-radius: 50%;
-
-    background-color: ffffff;
-    color: #374151;
-
-    cursor: pointer;
-    list-style: none;
-
-    transition: background-color 0.2s ease,
-                border-color 0.2s ease;
+    border-left: 1px solid #d1d5db;
 }
 
-.profil-bouton::-webkit-details-marker {
-    display: none;
-}
-
-.profil-bouton:hover {
-    background-color: #f3f4f6;
-    border-color: #9ca3af;
-}
-
-.profil-bouton:focus-visible {
-    outline: 3px solid #818cf8;
-    outline-offset: 3px;
-}
-
-/* Menu deroulant */
-
-.profil-contenu {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: 0;
-
-    width: 230px;
-    padding: 16px;
-
-    background-color: #ffffff;
-    color: #1f2937;
-
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-
-    z-index: 100;
-}
-
-/* Informations de l'utilisateur */
-
-.profil-identite {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
+/* Nom de l'utilisateur */
 
 .profil-nom {
+    font-size: 0.95rem;
     font-weight: 600;
+    line-height: 1.2;
+
+    max-width: 180px;
     overflow-wrap: anywhere;
 }
 
-.profil-sous-titre {
-    font-size: 0.85rem;
-    color: #6b7280;
-}
-
-.profil-separateur {
-    border: none;
-    border-top: 1px solid #e5e7eb;
-    margin: 14px 0;
-}
-
-/* Bouton de deconnexion */
+/* Bouton de déconnexion */
 
 .profil-deconnexion {
-    display: block;
-    width: 100%;
-    padding: 10px 12px;
+    display: inline-block;
+
+    width: auto;
+    padding: 2px 4px;
 
     border: none;
-    border-radius: 8px;
+    border-radius: 3px;
 
     background-color: transparent;
-    color: #374151;
+    color: inherit;
 
-    text-align: left;
-    font: inherit;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: normal;
+
+    text-decoration: underline;
+    text-align: center;
+
     cursor: pointer;
+    opacity: 0.75;
+
+    transition: opacity 0.2s ease;
 }
 
 .profil-deconnexion:hover {
-    background-color: #f3f4f6;
+    opacity: 1;
+}
+
+.profil-deconnexion:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
 }
 
 .profil-deconnexion:disabled {
-    opacity: 0.6;
+    opacity: 0.5;
     cursor: wait;
 }
 
-.profil-error {
+/* Message de chargement */
+
+.navigation-chargement {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+/* Messages d'erreur */
+
+.profil-erreur {
     font-size: 0.85rem;
     color: #b91c1c;
-    margin-top: 10px;
+    margin: 5px 0;
 }

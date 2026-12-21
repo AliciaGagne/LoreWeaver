@@ -1,58 +1,72 @@
 export function createLieuxHandlers({ getPrisma }) {
 
-  // GET /api/univers/:id/lieux
-  async function listerLieux(req, res, next) {
-    try {
-      const idUnivers = Number(req.params.id);
+// GET /api/univers/:id/lieux
+async function listerLieux(req, res, next) {
+  try {
+    const idUnivers = Number(req.params.id);
 
-      if (!Number.isSafeInteger(idUnivers) || idUnivers <= 0) {
-        return res.status(400).json({
-          error: "Identifiant d'univers invalide."
-        });
-      }
-
-      const prisma = await getPrisma();
-
-      // Verifier l'acces a l'univers actif.
-      const univers = await prisma.univers.findFirst({
-        where: {
-          id_univers: idUnivers,
-          id_user: req.session.userId,
-          date_archivage: null
-        },
-        select: {
-          id_univers: true
-        }
+    if (
+      !Number.isSafeInteger(idUnivers) ||
+      idUnivers <= 0 ||
+      idUnivers > 2147483647
+    ) {
+      return res.status(400).json({
+        error: "Identifiant d'univers invalide."
       });
-
-      if (!univers) {
-        return res.status(404).json({
-          error: "Univers introuvable."
-        });
-      }
-
-      const lieux = await prisma.lieu.findMany({
-        where: {
-          id_univers: idUnivers
-        },
-        orderBy: {
-          nom_lieu: "asc"
-        },
-        select: {
-          id_lieu: true,
-          id_univers: true,
-          nom_lieu: true,
-          desc_lieu: true,
-          hist_lieu: true
-        }
-      });
-
-      return res.status(200).json({ lieux });
-
-    } catch (error) {
-      next(error);
     }
+
+    const prisma = await getPrisma();
+
+    // Autoriser la consultation d'un univers actif appartenant à l'utilisateur ou étant public.
+    const univers = await prisma.univers.findFirst({
+      where: {
+        id_univers: idUnivers,
+        date_archivage: null,
+
+        OR: [
+          {
+            id_user: req.session.userId
+          },
+          {
+            est_public: true
+          }
+        ]
+      },
+
+      select: {
+        id_user: true,
+
+        lieu: {
+          orderBy: {
+            nom_lieu: "asc"
+          },
+
+          select: {
+            id_lieu: true,
+            id_univers: true,
+            nom_lieu: true,
+            desc_lieu: true,
+            hist_lieu: true
+          }
+        }
+      }
+    });
+
+    if (!univers) {
+      return res.status(404).json({
+        error: "Univers introuvable."
+      });
+    }
+
+    return res.status(200).json({
+      lieux: univers.lieu,
+      est_proprietaire: univers.id_user === req.session.userId
+    });
+
+  } catch (error) {
+    next(error);
   }
+}
 
   // GET /api/lieux
   // GET /api/lieux?univers=2&page=1
@@ -232,79 +246,103 @@ export function createLieuxHandlers({ getPrisma }) {
     }
   }
 
-  // GET /api/lieux/:idLieu
-  // GET /api/univers/:id/lieux/:idLieu
-  async function consulterLieu(req, res, next) {
-    try {
-      const idLieu = Number(req.params.idLieu);
+// GET /api/lieux/:idLieu
+// GET /api/univers/:id/lieux/:idLieu
+async function consulterLieu(req, res, next) {
+  try {
+    const idLieu = Number(req.params.idLieu);
 
-      if (!Number.isSafeInteger(idLieu) || idLieu <= 0) {
-        return res.status(400).json({
-          error: "Identifiant de lieu invalide."
-        });
-      }
-
-      // L'identifiant d'univers est facultatif :
-      // il existe uniquement dans la route imbriquee.
-      let idUnivers;
-
-      if (req.params.id !== undefined) {
-        idUnivers = Number(req.params.id);
-
-        if (
-          !Number.isSafeInteger(idUnivers) ||
-          idUnivers <= 0
-        ) {
-          return res.status(400).json({
-            error: "Identifiant d'univers invalide."
-          });
-        }
-      }
-
-      const prisma = await getPrisma();
-
-      const lieu = await prisma.lieu.findFirst({
-        where: {
-          id_lieu: idLieu,
-
-          ...(idUnivers !== undefined
-            ? { id_univers: idUnivers }
-            : {}),
-
-          univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
-            }
-          }
-        },
-        select: {
-          id_lieu: true,
-          id_univers: true,
-          nom_lieu: true,
-          desc_lieu: true,
-          hist_lieu: true,
-          univers: {
-            select: {
-              id_univers: true,
-              nom_univers: true
-            }
-          }
-        }
+    if (
+      !Number.isSafeInteger(idLieu) ||
+      idLieu <= 0 ||
+      idLieu > 2147483647
+    ) {
+      return res.status(400).json({
+        error: "Identifiant de lieu invalide."
       });
+    }
 
-      if (!lieu) {
-        return res.status(404).json({
-          error: "Lieu introuvable."
+    // L'identifiant d'univers est facultatif.
+    let idUnivers;
+
+    if (req.params.id !== undefined) {
+      idUnivers = Number(req.params.id);
+
+      if (
+        !Number.isSafeInteger(idUnivers) ||
+        idUnivers <= 0 ||
+        idUnivers > 2147483647
+      ) {
+        return res.status(400).json({
+          error: "Identifiant d'univers invalide."
         });
       }
-
-      return res.status(200).json({ lieu });
-
-    } catch (error) {
-      next(error);
     }
+
+    const prisma = await getPrisma();
+
+    const lieu = await prisma.lieu.findFirst({
+      where: {
+        id_lieu: idLieu,
+
+        ...(idUnivers !== undefined
+          ? { id_univers: idUnivers }
+          : {}),
+
+        univers: {
+          is: {
+            date_archivage: null,
+
+            OR: [
+              {
+                id_user: req.session.userId
+              },
+              {
+                est_public: true
+              }
+            ]
+          }
+        }
+      },
+
+      select: {
+        id_lieu: true,
+        id_univers: true,
+        nom_lieu: true,
+        desc_lieu: true,
+        hist_lieu: true,
+
+        univers: {
+          select: {
+            id_univers: true,
+            nom_univers: true,
+            id_user: true
+          }
+        }
+      }
+    });
+
+    if (!lieu) {
+      return res.status(404).json({
+        error: "Lieu introuvable."
+      });
+    }
+
+    // Déterminer si l'utilisateur est propriétaire.
+    const { id_user, ...informationsUnivers } = lieu.univers;
+
+    return res.status(200).json({
+      lieu: {
+        ...lieu,
+        univers: informationsUnivers,
+        est_proprietaire: id_user === req.session.userId
+      }
+    });
+
+  } catch (error) {
+    next(error);
   }
+}
 
   // PATCH /api/lieux/:idLieu
   async function modifierLieu(req, res, next) {

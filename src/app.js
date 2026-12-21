@@ -30,6 +30,8 @@ import {
   routesPersEvenements
 } from "./routes/pers-evenements.routes.js";
 import { routesRelations } from "./routes/relations.routes.js";
+import rechercheRoutes from "./routes/recherche.routes.js";
+import utilisateursRoutes from "./routes/utilisateurs.routes.js";
 import { creerMiddlewareSession } from "./config/session.js";
 import { creerProtectionCSRF } from "./middlewares/csrfProtection.js";
 import {
@@ -88,6 +90,8 @@ app.use("/api/evenements",  routesEvenementsPersonnages);
 app.use("/api/personnages",  routesPersonnagesEvenements);
 app.use("/api/associations/personnages-evenements",  routesPersEvenements);
 app.use("/api/personnages", routesRelations);
+app.use("/api/recherche", rechercheRoutes);
+app.use("/api/utilisateurs", utilisateursRoutes);
 
 // Servir React en production
 if (process.env.NODE_ENV === "production") {

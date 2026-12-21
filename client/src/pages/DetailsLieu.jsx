@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Link,
-  useParams,
-  useNavigate
-} from "react-router";
+import { Link, useParams, useNavigate } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
 
@@ -29,6 +25,9 @@ export default function DetailsLieu() {
   const [erreurSuppression, setErreurSuppression] =
     useState("");
 
+  const estProprietaire =
+    lieu?.est_proprietaire === true;
+
   // Charger les informations du lieu.
   useEffect(() => {
     if (chargementAuth) return;
@@ -44,12 +43,17 @@ export default function DetailsLieu() {
     async function chargerLieu() {
       setChargement(true);
       setErreur("");
+      setErreurSuppression("");
       setLieu(null);
 
       try {
         const donnees = await obtenirLieu(idLieu);
 
         if (actif) {
+          if (!donnees.lieu) {
+            throw new Error("Lieu introuvable.");
+          }
+
           setLieu(donnees.lieu);
         }
 
@@ -74,14 +78,15 @@ export default function DetailsLieu() {
 
   // Supprimer le lieu après confirmation.
   async function gererSuppression() {
-    if (suppression || !lieu) return;
+    if (suppression || !lieu || !estProprietaire) {
+      return;
+    }
 
     const confirmation = window.confirm(
       `Êtes-vous certain de vouloir supprimer le lieu "${lieu.nom_lieu}" ?\n\n` +
       "Cette action est définitive. Les événements associés à ce lieu seront conservés, mais ne seront plus liés à celui-ci."
     );
 
-    // Ne rien faire si l'utilisateur annule.
     if (!confirmation) return;
 
     setSuppression(true);
@@ -116,7 +121,11 @@ export default function DetailsLieu() {
     return (
       <main>
         <h2>Accès réservé</h2>
-        <p>Vous devez être connecté pour consulter ce lieu.</p>
+
+        <p>
+          Vous devez être connecté pour consulter ce lieu.
+        </p>
+
         <Link to="/connexion">Se connecter</Link>
       </main>
     );
@@ -125,73 +134,85 @@ export default function DetailsLieu() {
   return (
     <main>
       <p>
-        <Link to="/lieux">Retour à mes lieux</Link>
+        {lieu && !estProprietaire ? (
+          <Link to={`/univers/${lieu.id_univers}`}>
+            Retour à l'univers
+          </Link>
+        ) : (
+          <Link to="/lieux">
+            Retour à mes lieux
+          </Link>
+        )}
       </p>
 
-      {chargement && <p>Chargement du lieu...</p>}
+      {chargement && (
+        <p>Chargement du lieu...</p>
+      )}
 
       {erreur && (
         <p role="alert">Erreur : {erreur}</p>
-      )}
-
-      {!chargement && !erreur && !lieu && (
-        <p>Lieu introuvable.</p>
       )}
 
       {!chargement && !erreur && lieu && (
         <article>
           <h1>{lieu.nom_lieu}</h1>
 
-          <p>
-            <Link to={`/lieux/${lieu.id_lieu}/modifier`}>
-              Modifier le lieu
-            </Link>
-          </p>
+          {estProprietaire && (
+            <p>
+              <Link to={`/lieux/${lieu.id_lieu}/modifier`}>
+                Modifier le lieu
+              </Link>
+            </p>
+          )}
 
           <p>
             <strong>Univers :</strong>{" "}
+
             <Link to={`/univers/${lieu.id_univers}`}>
               {lieu.univers.nom_univers}
             </Link>
           </p>
 
+          {/* Description toujours affichée. */}
           <section>
             <h2>Description</h2>
+
             <p>
-              {lieu.desc_lieu ||
+              {lieu.desc_lieu?.trim() ||
                 "Aucune description pour ce lieu."}
             </p>
           </section>
 
-          <section>
-            {lieu.hist_lieu && (
-              <section>
-                <h2>Histoire du lieu</h2>
-                <p>{lieu.hist_lieu}</p>
-              </section>
-            )}
-          </section>
+          {/* Histoire facultative. */}
+          {lieu.hist_lieu?.trim() && (
+            <section>
+              <h2>Histoire du lieu</h2>
+              <p>{lieu.hist_lieu}</p>
+            </section>
+          )}
 
-          <section>
+          {/* Suppression réservée au propriétaire. */}
+          {estProprietaire && (
+            <section>
+              {erreurSuppression && (
+                <p role="alert">
+                  Erreur lors de la suppression :
+                  {" "}
+                  {erreurSuppression}
+                </p>
+              )}
 
-            {erreurSuppression && (
-              <p role="alert">
-                Erreur lors de la suppression :
-                {" "}
-                {erreurSuppression}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={gererSuppression}
-              disabled={suppression}
-            >
-              {suppression
-                ? "Suppression en cours..."
-                : "Supprimer ce lieu"}
-            </button>
-          </section>
+              <button
+                type="button"
+                onClick={gererSuppression}
+                disabled={suppression}
+              >
+                {suppression
+                  ? "Suppression en cours..."
+                  : "Supprimer ce lieu"}
+              </button>
+            </section>
+          )}
         </article>
       )}
     </main>

@@ -5,7 +5,10 @@ import { listerFactions } from "../services/factions.js";
 
 const NOMBRE_APERCU = 3;
 
-export default function ListeFactions({ idUnivers }) {
+export default function ListeFactions({
+  idUnivers,
+  lectureSeule = false
+}) {
   const [factions, setFactions] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
@@ -23,10 +26,12 @@ export default function ListeFactions({ idUnivers }) {
         if (actif) {
           setFactions(donnees.factions);
         }
+
       } catch (error) {
         if (actif) {
           setErreur(error.message);
         }
+
       } finally {
         if (actif) {
           setChargement(false);
@@ -50,11 +55,27 @@ export default function ListeFactions({ idUnivers }) {
   }
 
   const nombreFactions = factions.length;
-  const factionsApercu = factions.slice(0, NOMBRE_APERCU);
-  const nombreRestants = Math.max(
-    0,
-    nombreFactions - NOMBRE_APERCU
-  );
+
+  // Masquer la section lorsqu'aucune faction n'existe.
+  if (nombreFactions === 0) {
+    if (lectureSeule) return null;
+
+    return (
+      <div className="apercu-actions">
+        <Link to={`/factions/creer?univers=${idUnivers}`}>
+          Ajouter une faction
+        </Link>
+      </div>
+    );
+  }
+
+  // Afficher toutes les factions aux visiteurs.
+  const factionsApercu = lectureSeule
+    ? factions
+    : factions.slice(0, NOMBRE_APERCU);
+
+  const nombreRestants =
+    nombreFactions - factionsApercu.length;
 
   return (
     <section
@@ -70,39 +91,36 @@ export default function ListeFactions({ idUnivers }) {
         </span>
       </div>
 
-      {nombreFactions === 0 ? (
-        <p>Aucune faction dans cet univers.</p>
-      ) : (
-        <>
-          <ul className="apercu-liste">
-            {factionsApercu.map((faction) => (
-              <li key={faction.id_faction}>
-                <Link to={`/factions/${faction.id_faction}`}>
-                  {faction.nom_faction}
-                </Link>
-              </li>
-            ))}
-          </ul>
+      <ul className="apercu-liste">
+        {factionsApercu.map((faction) => (
+          <li key={faction.id_faction}>
+            <Link to={`/factions/${faction.id_faction}`}>
+              {faction.nom_faction}
+            </Link>
+          </li>
+        ))}
+      </ul>
 
-          {nombreRestants > 0 && (
-            <p className="apercu-restants">
-              Et {nombreRestants} autre
-              {nombreRestants > 1 ? "s" : ""} faction
-              {nombreRestants > 1 ? "s" : ""}...
-            </p>
-          )}
-        </>
+      {nombreRestants > 0 && (
+        <p className="apercu-restants">
+          Et {nombreRestants} autre
+          {nombreRestants > 1 ? "s" : ""} faction
+          {nombreRestants > 1 ? "s" : ""}...
+        </p>
       )}
 
-      <div className="apercu-actions">
-        <Link to={`/factions?univers=${idUnivers}`}>
-          Voir mes factions
-        </Link>
+      {/* Actions réservées au propriétaire. */}
+      {!lectureSeule && (
+        <div className="apercu-actions">
+          <Link to={`/factions?univers=${idUnivers}`}>
+            Voir mes factions
+          </Link>
 
-        <Link to={`/factions/creer?univers=${idUnivers}`}>
-          Ajouter une faction
-        </Link>
-      </div>
+          <Link to={`/factions/creer?univers=${idUnivers}`}>
+            Ajouter une faction
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

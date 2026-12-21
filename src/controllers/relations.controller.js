@@ -36,6 +36,26 @@ export function createRelationsHandlers({ getPrisma }) {
     });
   }
 
+  // Filtre réservé à la consultation des personnages.
+  function filtrePersonnageConsultable(idUser, idUnivers) {
+    return {
+        ...(idUnivers === undefined
+        ? {}
+        : { id_univers: idUnivers }),
+
+        univers: {
+        is: {
+            date_archivage: null,
+
+            OR: [
+            { id_user: idUser },
+            { est_public: true }
+            ]
+        }
+        }
+    };
+  }
+
   // Vérifier que les deux personnages appartiennent au même univers actif
   async function verifierPersonnages(prisma, idSource, idCible, idUser) {
     const [source, cible] = await Promise.all([
@@ -175,39 +195,75 @@ export function createRelationsHandlers({ getPrisma }) {
     }
   }
 
+  // Consulter les relations d'un personnage accessible.
   async function listerRelationsPersonnage(req, res, next) {
     try {
-      const idPersonnage = identifiantValide(req.params.idPersonnage);
+        const idPersonnage = identifiantValide(
+        req.params.idPersonnage
+        );
 
-      if (idPersonnage === null) {
+        if (idPersonnage === null) {
         return res.status(400).json({
-          error: "Identifiant de personnage invalide."
+            error: "Identifiant de personnage invalide."
         });
-      }
+        }
 
-      const prisma = await getPrisma();
-      const idUser = req.session.userId;
-      const personnage = await trouverPersonnage(prisma, idPersonnage, idUser);
+        const prisma = await getPrisma();
+        const idUser = req.session.userId;
 
-      if (!personnage) {
-        return res.status(404).json({ error: "Personnage introuvable." });
-      }
+        const personnage = await prisma.personnage.findFirst({
+        where: {
+            id_pers: idPersonnage,
+            ...filtrePersonnageConsultable(idUser)
+        },
 
-      const relations = await prisma.relation.findMany({
-        where: filtreRelationsPersonnage(
-          idPersonnage,
-          idUser,
-          personnage.id_univers
-        ),
+        select: {
+            id_univers: true
+        }
+        });
+
+        if (!personnage) {
+        return res.status(404).json({
+            error: "Personnage introuvable."
+        });
+        }
+
+        // Les deux personnages doivent appartenir
+        // au même univers accessible.
+        const filtre = filtrePersonnageConsultable(
+        idUser,
+        personnage.id_univers
+        );
+
+        const relations = await prisma.relation.findMany({
+        where: {
+            OR: [
+            { id_pers_source: idPersonnage },
+            { id_pers_cible: idPersonnage }
+            ],
+
+            personnage_relation_id_pers_sourceTopersonnage: {
+            is: filtre
+            },
+
+            personnage_relation_id_pers_cibleTopersonnage: {
+            is: filtre
+            }
+        },
+
         select: selectionRelation,
-        orderBy: { id_relation: "asc" }
-      });
 
-      return res.status(200).json({
+        orderBy: {
+            id_relation: "asc"
+        }
+        });
+
+        return res.status(200).json({
         relations: relations.map(formaterRelation)
-      });
+        });
+
     } catch (error) {
-      next(error);
+        next(error);
     }
   }
 

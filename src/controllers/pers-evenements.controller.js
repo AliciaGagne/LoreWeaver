@@ -88,7 +88,7 @@ export function createPersEvenementsHandlers({ getPrisma }) {
     };
   }
 
-  // Lister les personnages associés à un événement.
+  // Lister les personnages associés à un événement accessible.
   async function listerPersonnagesEvenement(req, res, next) {
     try {
       const idEvenement = identifiantValide(
@@ -103,18 +103,24 @@ export function createPersEvenementsHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
+      const filtreUnivers = {
+        date_archivage: null,
+        OR: [
+          { id_user: req.session.userId },
+          { est_public: true }
+        ]
+      };
+
       const evenement = await prisma.evenement.findFirst({
         where: {
           id_even: idEvenement,
           univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
-            }
+            is: filtreUnivers
           }
         },
         select: {
-          id_even: true
+          id_even: true,
+          id_univers: true
         }
       });
 
@@ -126,18 +132,39 @@ export function createPersEvenementsHandlers({ getPrisma }) {
 
       const associations = await prisma.pers_evenement.findMany({
         where: {
-          id_even: idEvenement
+          id_even: idEvenement,
+
+          evenement: {
+            is: {
+              id_univers: evenement.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          },
+
+          personnage: {
+            is: {
+              id_univers: evenement.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          }
         },
+
         select: {
           id_pers: true,
           id_even: true,
           role_even: true,
+
           personnage: {
             select: {
               nom_pers: true
             }
           }
         },
+
         orderBy: {
           personnage: {
             nom_pers: "asc"
@@ -152,7 +179,7 @@ export function createPersEvenementsHandlers({ getPrisma }) {
     }
   }
 
-  // Lister les événements associés à un personnage.
+  // Lister les événements associés à un personnage accessible.
   async function listerEvenementsPersonnage(req, res, next) {
     try {
       const idPersonnage = identifiantValide(
@@ -167,18 +194,24 @@ export function createPersEvenementsHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
+      const filtreUnivers = {
+        date_archivage: null,
+        OR: [
+          { id_user: req.session.userId },
+          { est_public: true }
+        ]
+      };
+
       const personnage = await prisma.personnage.findFirst({
         where: {
           id_pers: idPersonnage,
           univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
-            }
+            is: filtreUnivers
           }
         },
         select: {
-          id_pers: true
+          id_pers: true,
+          id_univers: true
         }
       });
 
@@ -190,18 +223,39 @@ export function createPersEvenementsHandlers({ getPrisma }) {
 
       const associations = await prisma.pers_evenement.findMany({
         where: {
-          id_pers: idPersonnage
+          id_pers: idPersonnage,
+
+          personnage: {
+            is: {
+              id_univers: personnage.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          },
+
+          evenement: {
+            is: {
+              id_univers: personnage.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          }
         },
+
         select: {
           id_pers: true,
           id_even: true,
           role_even: true,
+
           evenement: {
             select: {
               nom_even: true
             }
           }
         },
+
         orderBy: {
           evenement: {
             nom_even: "asc"
