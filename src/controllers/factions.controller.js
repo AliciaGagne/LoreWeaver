@@ -161,7 +161,7 @@ export function createFactionsHandlers({ getPrisma }) {
     });
   }
 
-  // Lister les factions d'un univers.
+  // Lister les factions d'un univers accessible.
   async function listerFactions(req, res, next) {
     try {
       const idUnivers = identifiantValide(req.params.id);
@@ -174,11 +174,35 @@ export function createFactionsHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
-      const univers = await obtenirUniversAutorise(
-        prisma,
-        idUnivers,
-        req.session.userId
-      );
+      const univers = await prisma.univers.findFirst({
+        where: {
+          id_univers: idUnivers,
+          date_archivage: null,
+
+          OR: [
+            { id_user: req.session.userId },
+            { est_public: true }
+          ]
+        },
+
+        select: {
+          id_user: true,
+
+          faction: {
+            orderBy: {
+              nom_faction: "asc"
+            },
+
+            select: {
+              id_faction: true,
+              id_univers: true,
+              nom_faction: true,
+              desc_faction: true,
+              hist_faction: true
+            }
+          }
+        }
+      });
 
       if (!univers) {
         return res.status(404).json({
@@ -186,23 +210,11 @@ export function createFactionsHandlers({ getPrisma }) {
         });
       }
 
-      const factions = await prisma.faction.findMany({
-        where: {
-          id_univers: idUnivers
-        },
-        orderBy: {
-          nom_faction: "asc"
-        },
-        select: {
-          id_faction: true,
-          id_univers: true,
-          nom_faction: true,
-          desc_faction: true,
-          hist_faction: true
-        }
+      return res.status(200).json({
+        factions: univers.faction,
+        est_proprietaire:
+          univers.id_user === req.session.userId
       });
-
-      return res.status(200).json({ factions });
 
     } catch (error) {
       next(error);
@@ -429,7 +441,7 @@ export function createFactionsHandlers({ getPrisma }) {
     }
   }
 
-  // Consulter une faction.
+  // Consulter une faction d'un univers accessible.
   async function consulterFaction(req, res, next) {
     try {
       const idFaction = identifiantValide(
@@ -447,23 +459,31 @@ export function createFactionsHandlers({ getPrisma }) {
       const faction = await prisma.faction.findFirst({
         where: {
           id_faction: idFaction,
+
           univers: {
             is: {
-              id_user: req.session.userId,
-              date_archivage: null
+              date_archivage: null,
+
+              OR: [
+                { id_user: req.session.userId },
+                { est_public: true }
+              ]
             }
           }
         },
+
         select: {
           id_faction: true,
           id_univers: true,
           nom_faction: true,
           desc_faction: true,
           hist_faction: true,
+
           univers: {
             select: {
               id_univers: true,
-              nom_univers: true
+              nom_univers: true,
+              id_user: true
             }
           }
         }
@@ -475,7 +495,19 @@ export function createFactionsHandlers({ getPrisma }) {
         });
       }
 
-      return res.status(200).json({ faction });
+      const {
+        id_user,
+        ...informationsUnivers
+      } = faction.univers;
+
+      return res.status(200).json({
+        faction: {
+          ...faction,
+          univers: informationsUnivers,
+          est_proprietaire:
+            id_user === req.session.userId
+        }
+      });
 
     } catch (error) {
       next(error);

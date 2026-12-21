@@ -76,7 +76,7 @@ export function createPersFactionsHandlers({ getPrisma }) {
     return { erreur: null };
   }
 
-  // Consulter les personnages d'une faction.
+  // Consulter les personnages d'une faction accessible.
   async function listerMembresFaction(req, res, next) {
     try {
       const idFaction = identifiantValide(
@@ -91,17 +91,25 @@ export function createPersFactionsHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
+      const filtreUnivers = {
+        date_archivage: null,
+        OR: [
+          { id_user: req.session.userId },
+          { est_public: true }
+        ]
+      };
+
       const faction = await prisma.faction.findFirst({
         where: {
           id_faction: idFaction,
           univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
-            }
+            is: filtreUnivers
           }
         },
-        select: { id_faction: true }
+        select: {
+          id_faction: true,
+          id_univers: true
+        }
       });
 
       if (!faction) {
@@ -111,17 +119,40 @@ export function createPersFactionsHandlers({ getPrisma }) {
       }
 
       const associations = await prisma.pers_faction.findMany({
-        where: { id_faction: idFaction },
+        where: {
+          id_faction: idFaction,
+
+          faction: {
+            is: {
+              id_univers: faction.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          },
+
+          personnage: {
+            is: {
+              id_univers: faction.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          }
+        },
+
         select: {
           id_pers: true,
           id_faction: true,
           role_faction: true,
+
           personnage: {
             select: {
               nom_pers: true
             }
           }
         },
+
         orderBy: {
           personnage: {
             nom_pers: "asc"
@@ -136,7 +167,7 @@ export function createPersFactionsHandlers({ getPrisma }) {
     }
   }
 
-  // Consulter les factions d'un personnage.
+  // Consulter les factions d'un personnage accessible.
   async function listerFactionsPersonnage(req, res, next) {
     try {
       const idPersonnage = identifiantValide(
@@ -151,17 +182,25 @@ export function createPersFactionsHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
+      const filtreUnivers = {
+        date_archivage: null,
+        OR: [
+          { id_user: req.session.userId },
+          { est_public: true }
+        ]
+      };
+
       const personnage = await prisma.personnage.findFirst({
         where: {
           id_pers: idPersonnage,
           univers: {
-            is: {
-              id_user: req.session.userId,
-              date_archivage: null
-            }
+            is: filtreUnivers
           }
         },
-        select: { id_pers: true }
+        select: {
+          id_pers: true,
+          id_univers: true
+        }
       });
 
       if (!personnage) {
@@ -171,17 +210,40 @@ export function createPersFactionsHandlers({ getPrisma }) {
       }
 
       const associations = await prisma.pers_faction.findMany({
-        where: { id_pers: idPersonnage },
+        where: {
+          id_pers: idPersonnage,
+
+          personnage: {
+            is: {
+              id_univers: personnage.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          },
+
+          faction: {
+            is: {
+              id_univers: personnage.id_univers,
+              univers: {
+                is: filtreUnivers
+              }
+            }
+          }
+        },
+
         select: {
           id_pers: true,
           id_faction: true,
           role_faction: true,
+
           faction: {
             select: {
               nom_faction: true
             }
           }
         },
+
         orderBy: {
           faction: {
             nom_faction: "asc"

@@ -6,7 +6,6 @@ export const authLimiter = rateLimit ({
     standardHeaders : "draft-7",
     legacyHeaders : false,
     skipFailedRequests : false,
-
     message: {
         error: "Trop de tentatives. Réessayez dans 15 minutes."
     }

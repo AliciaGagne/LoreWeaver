@@ -21,12 +21,12 @@ export default function DetailsEvenement() {
     chargement: chargementAuth
   } = useAuth();
 
-  // Informations générales de l'événement.
+  // Informations de l'événement.
   const [evenement, setEvenement] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
-  // Personnages associés à l'événement.
+  // Personnages associés.
   const [associations, setAssociations] = useState([]);
   const [chargementPersonnages, setChargementPersonnages] =
     useState(true);
@@ -37,6 +37,9 @@ export default function DetailsEvenement() {
   const [suppression, setSuppression] = useState(false);
   const [erreurSuppression, setErreurSuppression] =
     useState("");
+
+  const estProprietaire =
+    evenement?.est_proprietaire === true;
 
   // Charger l'événement et ses personnages associés.
   useEffect(() => {
@@ -58,11 +61,11 @@ export default function DetailsEvenement() {
 
       setErreur("");
       setErreurPersonnages("");
+      setErreurSuppression("");
 
       setEvenement(null);
       setAssociations([]);
 
-      // Charger les informations générales.
       try {
         const donnees = await obtenirEvenement(idEven);
 
@@ -90,9 +93,7 @@ export default function DetailsEvenement() {
 
       // Charger les personnages associés.
       try {
-        const donnees = await listerPersonnagesEvenement(
-          idEven
-        );
+        const donnees = await listerPersonnagesEvenement(idEven);
 
         if (!Array.isArray(donnees.associations)) {
           throw new Error(
@@ -125,7 +126,9 @@ export default function DetailsEvenement() {
 
   // Supprimer l'événement après confirmation.
   async function gererSuppression() {
-    if (suppression || !evenement) return;
+    if (suppression || !evenement || !estProprietaire) {
+      return;
+    }
 
     const confirmation = window.confirm(
       `Êtes-vous certain de vouloir supprimer l'événement "${evenement.nom_even}" ?\n\n` +
@@ -154,7 +157,6 @@ export default function DetailsEvenement() {
     }
   }
 
-  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -163,14 +165,15 @@ export default function DetailsEvenement() {
     );
   }
 
-  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
         <h2>Accès réservé</h2>
+
         <p>
           Vous devez être connecté pour consulter cet événement.
         </p>
+
         <Link to="/connexion">Se connecter</Link>
       </main>
     );
@@ -183,13 +186,7 @@ export default function DetailsEvenement() {
       )}
 
       {erreur && (
-        <p role="alert">
-          Erreur : {erreur}
-        </p>
-      )}
-
-      {!chargement && !erreur && !evenement && (
-        <p>Événement introuvable.</p>
+        <p role="alert">Erreur : {erreur}</p>
       )}
 
       {!chargement && !erreur && evenement && (
@@ -202,28 +199,25 @@ export default function DetailsEvenement() {
 
           <h1>{evenement.nom_even}</h1>
 
+          {estProprietaire && (
+            <p>
+              <Link
+                to={`/evenements/${evenement.id_even}/modifier`}
+              >
+                Modifier l'événement
+              </Link>
+            </p>
+          )}
+
           <p>
-            <Link
-              to={`/evenements/${evenement.id_even}/modifier`}
-            >
-              Modifier l'événement
+            <strong>Univers :</strong>{" "}
+
+            <Link to={`/univers/${evenement.id_univers}`}>
+              {evenement.univers.nom_univers}
             </Link>
           </p>
 
-          {/* Univers de l'événement. */}
-          <section>
-            <h2>Univers</h2>
-
-            <p>
-              <Link
-                to={`/univers/${evenement.univers.id_univers}`}
-              >
-                {evenement.univers.nom_univers}
-              </Link>
-            </p>
-          </section>
-
-          {/* Lieu associé, s'il existe. */}
+          {/* Lieu associé facultatif. */}
           {evenement.lieu && (
             <section>
               <h2>Lieu associé</h2>
@@ -236,128 +230,114 @@ export default function DetailsEvenement() {
             </section>
           )}
 
-          {/* Description de l'événement. */}
+          {/* Description toujours affichée. */}
           <section>
             <h2>Description</h2>
 
             <p>
-              {evenement.desc_even ||
+              {evenement.desc_even?.trim() ||
                 "Aucune description pour cet événement."}
             </p>
           </section>
 
           {/* Histoire facultative. */}
-          {evenement.hist_even && (
+          {evenement.hist_even?.trim() && (
             <section>
               <h2>Histoire</h2>
-
               <p>{evenement.hist_even}</p>
             </section>
           )}
 
-          {/* Informations chronologiques. */}
-          {(evenement.date_fictive ||
-            (
-              evenement.ordre_chrono !== null &&
-              evenement.ordre_chrono !== undefined
-            )) && (
-            <section>
-              <h2>Chronologie</h2>
+          {/* Chronologie facultative. */}
+          {(evenement.date_fictive?.trim() ||
+            evenement.ordre_chrono != null) && (
+              <section>
+                <h2>Chronologie</h2>
 
-              {evenement.date_fictive && (
-                <p>
-                  <strong>Date fictive :</strong>{" "}
-                  {evenement.date_fictive}
-                </p>
-              )}
+                {evenement.date_fictive?.trim() && (
+                  <p>
+                    <strong>Date fictive :</strong>{" "}
+                    {evenement.date_fictive}
+                  </p>
+                )}
 
-              {evenement.ordre_chrono !== null &&
-                evenement.ordre_chrono !== undefined && (
+                {evenement.ordre_chrono != null && (
                   <p>
                     <strong>Ordre chronologique :</strong>{" "}
                     {evenement.ordre_chrono}
                   </p>
                 )}
-            </section>
+              </section>
+            )}
+
+          {/* Chargement des personnages. */}
+          {chargementPersonnages && (
+            <p>Chargement des personnages...</p>
           )}
 
-          {/* Consultation des personnages associés. */}
-          <section aria-labelledby="titre-personnages-evenement">
-            <h2 id="titre-personnages-evenement">
-              Personnages associés
-            </h2>
+          {erreurPersonnages && (
+            <p role="alert">
+              Erreur lors du chargement des personnages :
+              {" "}
+              {erreurPersonnages}
+            </p>
+          )}
 
-            {chargementPersonnages && (
-              <p>Chargement des personnages...</p>
-            )}
+          {/* Afficher les personnages seulement s'ils existent. */}
+          {!chargementPersonnages &&
+            !erreurPersonnages &&
+            associations.length > 0 && (
+              <section>
+                <h2>Personnages associés</h2>
 
-            {erreurPersonnages && (
-              <p role="alert">
-                Erreur lors du chargement des personnages :
-                {" "}
-                {erreurPersonnages}
-              </p>
-            )}
-
-            {!chargementPersonnages &&
-              !erreurPersonnages && (
-                <>
-                  {associations.length === 0 ? (
-                    <p>
-                      Aucun personnage associé à cet événement.
-                    </p>
-                  ) : (
-                    <ul className="liste-elements">
-                      {associations.map((association) => (
-                        <li
-                          key={association.id_pers}
-                          className="carte-element"
+                <ul className="liste-elements">
+                  {associations.map((association) => (
+                    <li
+                      key={association.id_pers}
+                      className="carte-element"
+                    >
+                      <h3>
+                        <Link
+                          to={`/personnages/${association.id_pers}`}
                         >
-                          <h3>
-                            <Link
-                              to={`/personnages/${association.id_pers}`}
-                            >
-                              {association.personnage.nom_pers}
-                            </Link>
-                          </h3>
+                          {association.personnage.nom_pers}
+                        </Link>
+                      </h3>
 
-                          {association.role_even && (
-                            <p>
-                              <strong>
-                                Rôle dans l'événement :
-                              </strong>
-                              {" "}
-                              {association.role_even}
-                            </p>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-          </section>
-
-          {/* Suppression de l'événement. */}
-          <section>
-            {erreurSuppression && (
-              <p role="alert">
-                Erreur lors de la suppression :
-                {" "}
-                {erreurSuppression}
-              </p>
+                      {association.role_even?.trim() && (
+                        <p>
+                          <strong>Rôle :</strong>{" "}
+                          {association.role_even}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
-            <button
-              type="button"
-              onClick={gererSuppression}
-              disabled={suppression}
-            >
-              {suppression
-                ? "Suppression en cours..."
-                : "Supprimer cet événement"}
-            </button>
-          </section>
+          {/* Suppression réservée au propriétaire. */}
+          {estProprietaire && (
+            <section>
+              {erreurSuppression && (
+                <p role="alert">
+                  Erreur lors de la suppression :
+                  {" "}
+                  {erreurSuppression}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={gererSuppression}
+                disabled={suppression}
+              >
+                {suppression
+                  ? "Suppression en cours..."
+                  : "Supprimer cet événement"}
+              </button>
+            </section>
+          )}
         </article>
       )}
     </main>

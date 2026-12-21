@@ -6,11 +6,33 @@ import {
 } from "../src/controllers/lieux.controller.js";
 
 // ==========================================
-// OUTIL COMMUN
+// OUTILS COMMUNS
 // ==========================================
 
-function creerReponse() {
-  return {
+// Simuler une requête et une réponse Express.
+async function appeler(
+  handler,
+  prisma,
+  { params = {}, body = {}, query = {}, userId = 5 } = {}
+) {
+  const handlers = createLieuxHandlers({
+    getPrisma: async () => {
+      if (!prisma) {
+        throw new Error("Prisma ne devrait pas être appelé.");
+      }
+
+      return prisma;
+    }
+  });
+
+  const req = {
+    params,
+    body,
+    query,
+    session: { userId }
+  };
+
+  const res = {
     statusCode: 200,
     body: null,
 
@@ -24,120 +46,289 @@ function creerReponse() {
       return this;
     }
   };
+
+  await handlers[handler](req, res, (error) => {
+    throw error;
+  });
+
+  return res;
 }
 
+// Filtres attendus pour l'utilisateur connecté.
+const filtreProprietaire = {
+  id_user: 5,
+  date_archivage: null
+};
+
+const filtreConsultation = {
+  date_archivage: null,
+
+  OR: [
+    { id_user: 5 },
+    { est_public: true }
+  ]
+};
+
+// Données simulées.
+const lieuExemple = {
+  id_lieu: 7,
+  id_univers: 3,
+  nom_lieu: "Forêt des Murmures",
+  desc_lieu: "Une forêt ancienne.",
+  hist_lieu: null
+};
+
+const lieux = [lieuExemple];
+
 // ==========================================
-// READ : LECTURE DES LIEUX
+// READ : CONSULTATION DES LIEUX
 // ==========================================
 
-test("Lister les lieux d'un univers appartenant au proprietaire", async () => {
-  let filtreUnivers;
-  let filtreLieux;
+const casConsultation = [
+  {
+    nom: "son propre univers privé",
+    idUser: 5,
+    estPublic: false,
+    dateArchivage: null,
+    autorise: true
+  },
 
+  {
+    nom: "son propre univers public",
+    idUser: 5,
+    estPublic: true,
+    dateArchivage: null,
+    autorise: true
+  },
+
+  {
+    nom: "un univers public appartenant à autrui",
+    idUser: 8,
+    estPublic: true,
+    dateArchivage: null,
+    autorise: true
+  },
+
+  {
+    nom: "un univers privé appartenant à autrui",
+    idUser: 8,
+    estPublic: false,
+    dateArchivage: null,
+    autorise: false
+  },
+
+  {
+    nom: "un univers public archivé",
+    idUser: 8,
+    estPublic: true,
+    dateArchivage: new Date("2026-01-01"),
+    autorise: false
+  },
+
+  {
+    nom: "son propre univers archivé",
+    idUser: 5,
+    estPublic: false,
+    dateArchivage: new Date("2026-01-01"),
+    autorise: false
+  }
+];
+
+// Simuler l'application du filtre Prisma à l'univers.
+function universCorrespond(cas, filtre) {
+  return (
+    cas.dateArchivage === filtre.date_archivage &&
+    filtre.OR.some((condition) => {
+      if ("id_user" in condition) {
+        return cas.idUser === condition.id_user;
+      }
+
+      return cas.estPublic === condition.est_public;
+    })
+  );
+}
+
+// Tester la liste des lieux et la consultation individuelle
+// pour chaque scénario.
+for (const cas of casConsultation) {
+
+  test(`Lister les lieux : ${cas.nom}`, async () => {
+    const prisma = {
+      univers: {
+        findFirst: async ({ where, select }) => {
+          assert.deepEqual(where, {
+            id_univers: 3,
+            ...filtreConsultation
+          });
+
+          assert.equal(select.id_user, true);
+
+          assert.deepEqual(select.lieu.orderBy, {
+            nom_lieu: "asc"
+          });
+
+          return universCorrespond(cas, where)
+            ? {
+                id_user: cas.idUser,
+                lieu: lieux
+              }
+            : null;
+        }
+      }
+    };
+
+    const res = await appeler("listerLieux", prisma, {
+      params: { id: "3" }
+    });
+
+    if (cas.autorise) {
+      assert.equal(res.statusCode, 200);
+
+      assert.deepEqual(res.body, {
+        lieux,
+        est_proprietaire: cas.idUser === 5
+      });
+
+    } else {
+      assert.equal(res.statusCode, 404);
+      assert.equal(res.body.error, "Univers introuvable.");
+    }
+  });
+
+  test(`Consulter un lieu : ${cas.nom}`, async () => {
+    const prisma = {
+      lieu: {
+        findFirst: async ({ where, select }) => {
+          assert.deepEqual(where, {
+            id_lieu: 7,
+
+            univers: {
+              is: filtreConsultation
+            }
+          });
+
+          assert.equal(select.univers.select.id_user, true);
+
+          return universCorrespond(cas, where.univers.is)
+            ? {
+                ...lieuExemple,
+
+                univers: {
+                  id_univers: 3,
+                  nom_univers: "Eldoria",
+                  id_user: cas.idUser
+                }
+              }
+            : null;
+        }
+      }
+    };
+
+    const res = await appeler("consulterLieu", prisma, {
+      params: { idLieu: "7" }
+    });
+
+    if (cas.autorise) {
+      assert.equal(res.statusCode, 200);
+
+      assert.deepEqual(res.body, {
+        lieu: {
+          ...lieuExemple,
+
+          univers: {
+            id_univers: 3,
+            nom_univers: "Eldoria"
+          },
+
+          est_proprietaire: cas.idUser === 5
+        }
+      });
+
+    } else {
+      assert.equal(res.statusCode, 404);
+      assert.equal(res.body.error, "Lieu introuvable.");
+    }
+  });
+}
+
+test("Retourner une liste vide si l'univers ne contient aucun lieu", async () => {
   const prisma = {
     univers: {
-      async findFirst(options) {
-        filtreUnivers = options.where;
-        return { id_univers: 3 };
-      }
-    },
-
-    lieu: {
-      async findMany(options) {
-        filtreLieux = options.where;
-
-        return [
-          {
-            id_lieu: 1,
-            id_univers: 3,
-            nom_lieu: "Château d'Astral"
-          }
-        ];
-      }
+      findFirst: async () => ({
+        id_user: 8,
+        lieu: []
+      })
     }
   };
 
-  const { listerLieux } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { id: "3" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerLieux(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerLieux", prisma, {
+    params: { id: "3" }
   });
 
   assert.equal(res.statusCode, 200);
 
-  assert.deepEqual(filtreUnivers, {
-    id_univers: 3,
-    id_user: 5,
-    date_archivage: null
+  assert.deepEqual(res.body, {
+    lieux: [],
+    est_proprietaire: false
   });
-
-  assert.deepEqual(filtreLieux, {
-    id_univers: 3
-  });
-
-  assert.equal(res.body.lieux.length, 1);
 });
 
-test("Refuser les lieux d'un univers non autorise", async () => {
-  let lectureEffectuee = false;
-
+test("Refuser un lieu inexistant", async () => {
   const prisma = {
-    univers: {
-      async findFirst() {
-        return null;
-      }
-    },
-
     lieu: {
-      async findMany() {
-        lectureEffectuee = true;
-        return [];
+      findFirst: async () => null
+    }
+  };
+
+  const res = await appeler("consulterLieu", prisma, {
+    params: { idLieu: "999" }
+  });
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body.error, "Lieu introuvable.");
+});
+
+test("Vérifier l'univers lors de la consultation par la route imbriquée", async () => {
+  const prisma = {
+    lieu: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_lieu: 7,
+          id_univers: 99,
+
+          univers: {
+            is: filtreConsultation
+          }
+        });
+
+        return null;
       }
     }
   };
 
-  const { listerLieux } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { id: "3" },
-    session: { userId: 8 }
-  };
-
-  const res = creerReponse();
-
-  await listerLieux(req, res, (error) => {
-    throw error;
+  const res = await appeler("consulterLieu", prisma, {
+    params: {
+      id: "99",
+      idLieu: "7"
+    }
   });
 
   assert.equal(res.statusCode, 404);
-  assert.equal(lectureEffectuee, false);
+  assert.equal(res.body.error, "Lieu introuvable.");
 });
 
 // ==========================================
-// READ : LISTE GENERALE ET PAGINATION
+// READ : LISTE GÉNÉRALE ET PAGINATION
 // ==========================================
 
-test("Lister uniquement les lieux des univers actifs du proprietaire", async () => {
+test("Lister uniquement les lieux des univers actifs du propriétaire", async () => {
   let optionsPrisma;
 
   const prisma = {
     lieu: {
-      async count() {
-        return 1;
-      },
+      count: async () => 1,
 
-      async findMany(options) {
+      findMany: async (options) => {
         optionsPrisma = options;
 
         return [
@@ -145,6 +336,7 @@ test("Lister uniquement les lieux des univers actifs du proprietaire", async () 
             id_lieu: 1,
             nom_lieu: "Forêt des Murmures",
             desc_lieu: "Une forêt mystérieuse",
+
             univers: {
               id_univers: 2,
               nom_univers: "Eldoria"
@@ -155,29 +347,15 @@ test("Lister uniquement les lieux des univers actifs du proprietaire", async () 
     }
   };
 
-  const { listerTousLieux } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    query: {},
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousLieux(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerTousLieux", prisma, {
+    query: {}
   });
 
   assert.equal(res.statusCode, 200);
 
   assert.deepEqual(optionsPrisma.where, {
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   });
 
@@ -200,30 +378,17 @@ test("Signaler une page suivante quand plus de 20 lieux existent", async () => {
 
   const prisma = {
     lieu: {
-      async count() {
-        return 45;
-      },
+      count: async () => 45,
 
-      async findMany(options) {
+      findMany: async (options) => {
         optionsPrisma = options;
         return lieuxSimules;
       }
     }
   };
 
-  const { listerTousLieux } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    query: { page: "1" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousLieux(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerTousLieux", prisma, {
+    query: { page: "1" }
   });
 
   assert.equal(res.statusCode, 200);
@@ -236,76 +401,51 @@ test("Signaler une page suivante quand plus de 20 lieux existent", async () => {
   assert.equal(optionsPrisma.take, 21);
 });
 
-test("Refuser un numero de page invalide", async () => {
-  let prismaAppele = false;
-
-  const { listerTousLieux } = createLieuxHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
-    query: { page: "-1" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousLieux(req, res, (error) => {
-    throw error;
+test("Refuser un numéro de page invalide", async () => {
+  const res = await appeler("listerTousLieux", null, {
+    query: { page: "-1" }
   });
 
   assert.equal(res.statusCode, 400);
-  assert.equal(prismaAppele, false);
 });
 
-test("Filtrer les lieux par univers en conservant la verification du proprietaire", async () => {
-  let optionsPrisma;
+test("Filtrer les lieux par univers en conservant la vérification du propriétaire", async () => {
+  let filtreCount;
+  let filtreListe;
 
   const prisma = {
     lieu: {
-      async count() {
+      count: async ({ where }) => {
+        filtreCount = where;
         return 0;
       },
 
-      async findMany(options) {
-        optionsPrisma = options;
+      findMany: async ({ where }) => {
+        filtreListe = where;
         return [];
       }
     }
   };
 
-  const { listerTousLieux } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("listerTousLieux", prisma, {
     query: {
       page: "1",
       univers: "2"
-    },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousLieux(req, res, (error) => {
-    throw error;
+    }
   });
 
   assert.equal(res.statusCode, 200);
 
-  assert.deepEqual(optionsPrisma.where, {
+  const filtreAttendu = {
     id_univers: 2,
+
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
-  });
+  };
+
+  assert.deepEqual(filtreCount, filtreAttendu);
+  assert.deepEqual(filtreListe, filtreAttendu);
 
   assert.equal(res.body.lieux.length, 0);
   assert.equal(res.body.page, 1);
@@ -313,163 +453,89 @@ test("Filtrer les lieux par univers en conservant la verification du proprietair
 });
 
 test("Refuser un filtre d'univers invalide", async () => {
-  let prismaAppele = false;
-
-  const { listerTousLieux } = createLieuxHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
-    query: { univers: "abc" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousLieux(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerTousLieux", null, {
+    query: { univers: "abc" }
   });
 
   assert.equal(res.statusCode, 400);
+
   assert.equal(
     res.body.error,
     "Identifiant d'univers invalide."
   );
-
-  assert.equal(prismaAppele, false);
 });
 
 // ==========================================
-// READ : CONSULTATION INDIVIDUELLE
+// CREATE : PERMISSIONS
 // ==========================================
 
-test("Consulter un lieu de son univers actif", async () => {
-  let filtrePrisma;
+test("Refuser la création d'un lieu dans un univers public appartenant à autrui", async () => {
+  let creationAppelee = false;
 
   const prisma = {
-    lieu: {
-      async findFirst(options) {
-        filtrePrisma = options.where;
-
-        return {
-          id_lieu: 7,
-          id_univers: 2,
-          nom_lieu: "Forêt des Murmures",
-          desc_lieu: "Une forêt ancienne.",
-          hist_lieu: null,
-          univers: {
-            id_univers: 2,
-            nom_univers: "Eldoria"
-          }
-        };
-      }
-    }
-  };
-
-  const { consulterLieu } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idLieu: "7" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await consulterLieu(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.lieu.id_lieu, 7);
-
-  assert.deepEqual(filtrePrisma, {
-    id_lieu: 7,
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
-    }
-  });
-});
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_univers: 3,
+          ...filtreProprietaire
+        });
 
-test("Refuser un lieu inaccessible", async () => {
-  const prisma = {
-    lieu: {
-      async findFirst() {
         return null;
       }
+    },
+
+    lieu: {
+      create: async () => {
+        creationAppelee = true;
+      }
     }
   };
 
-  const { consulterLieu } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
+  const res = await appeler("creerLieu", prisma, {
+    params: { id: "3" },
 
-  const req = {
-    params: { idLieu: "999" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await consulterLieu(req, res, (error) => {
-    throw error;
+    body: {
+      nom_lieu: "Nouveau lieu"
+    }
   });
 
   assert.equal(res.statusCode, 404);
-  assert.equal(res.body.error, "Lieu introuvable.");
+  assert.equal(res.body.error, "Univers introuvable.");
+  assert.equal(creationAppelee, false);
 });
 
 // ==========================================
 // UPDATE : MODIFICATION DES LIEUX
 // ==========================================
 
-test("Modifier un lieu appartenant au proprietaire", async () => {
+test("Modifier un lieu appartenant au propriétaire", async () => {
   let optionsPrisma;
 
   const prisma = {
     lieu: {
-      async updateMany(options) {
+      updateMany: async (options) => {
         optionsPrisma = options;
         return { count: 1 };
       }
     }
   };
 
-  const { modifierLieu } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("modifierLieu", prisma, {
     params: { idLieu: "7" },
-    session: { userId: 5 },
+
     body: {
       nom_lieu: "Forêt enchantée",
       desc_lieu: "Une forêt magique."
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierLieu(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 200);
 
   assert.deepEqual(optionsPrisma.where, {
     id_lieu: 7,
+
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   });
 
@@ -482,28 +548,26 @@ test("Modifier un lieu appartenant au proprietaire", async () => {
 test("Refuser la modification d'un lieu inaccessible", async () => {
   const prisma = {
     lieu: {
-      async updateMany() {
+      updateMany: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_lieu: 999,
+
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
         return { count: 0 };
       }
     }
   };
 
-  const { modifierLieu } = createLieuxHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("modifierLieu", prisma, {
     params: { idLieu: "999" },
-    session: { userId: 5 },
+
     body: {
       nom_lieu: "Nouveau nom"
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierLieu(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 404);
@@ -511,62 +575,59 @@ test("Refuser la modification d'un lieu inaccessible", async () => {
 });
 
 test("Refuser la modification avec un nom vide", async () => {
-  let prismaAppele = false;
-
-  const { modifierLieu } = createLieuxHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
+  const res = await appeler("modifierLieu", null, {
     params: { idLieu: "7" },
-    session: { userId: 5 },
+
     body: {
       nom_lieu: "   "
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierLieu(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 400);
-  assert.equal(prismaAppele, false);
 });
 
 test("Refuser la modification d'un champ interdit", async () => {
-  let prismaAppele = false;
-
-  const { modifierLieu } = createLieuxHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
+  const res = await appeler("modifierLieu", null, {
     params: { idLieu: "7" },
-    session: { userId: 5 },
+
     body: {
       id_univers: 99
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierLieu(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 400);
+
   assert.equal(
     res.body.error,
     "Champs de modification invalides."
   );
+});
 
-  assert.equal(prismaAppele, false);
+// ==========================================
+// DELETE : PERMISSIONS
+// ==========================================
+
+test("Refuser la suppression d'un lieu appartenant à autrui", async () => {
+  const prisma = {
+    lieu: {
+      deleteMany: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_lieu: 7,
+
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
+        return { count: 0 };
+      }
+    }
+  };
+
+  const res = await appeler("supprimerLieu", prisma, {
+    params: { idLieu: "7" }
+  });
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body.error, "Lieu introuvable.");
 });

@@ -5,9 +5,34 @@ import {
   createPersonnagesHandlers
 } from "../src/controllers/personnages.controller.js";
 
-// Simuler une réponse Express.
-function creerReponse() {
-  return {
+// ==========================================
+// OUTILS COMMUNS
+// ==========================================
+
+// Simuler une requête et une réponse Express.
+async function appeler(
+  handler,
+  prisma,
+  { params = {}, body = {}, query = {}, userId = 5 } = {}
+) {
+  const handlers = createPersonnagesHandlers({
+    getPrisma: async () => {
+      if (!prisma) {
+        throw new Error("Prisma ne devrait pas être appelé.");
+      }
+
+      return prisma;
+    }
+  });
+
+  const req = {
+    params,
+    body,
+    query,
+    session: { userId }
+  };
+
+  const res = {
     statusCode: 200,
     body: null,
 
@@ -21,100 +46,256 @@ function creerReponse() {
       return this;
     }
   };
+
+  await handlers[handler](req, res, (error) => {
+    throw error;
+  });
+
+  return res;
 }
 
+// Filtres attendus pour l'utilisateur connecté.
+const filtreProprietaire = {
+  id_user: 5,
+  date_archivage: null
+};
+
+const filtreConsultation = {
+  date_archivage: null,
+
+  OR: [
+    { id_user: 5 },
+    { est_public: true }
+  ]
+};
+
+// Données simulées.
+const personnageExemple = {
+  id_pers: 7,
+  id_univers: 3,
+  nom_pers: "Aeloria",
+  desc_pers: "Une magicienne.",
+  hist_pers: null
+};
+
+const personnages = [personnageExemple];
+
 // ==========================================
-// TESTS : LISTE DES PERSONNAGES
+// READ : CONSULTATION DES PERSONNAGES
 // ==========================================
 
-test("Lister les personnages d'un univers autorisé", async () => {
-  let filtreUnivers;
+const casConsultation = [
+  {
+    nom: "son propre univers privé",
+    idUser: 5,
+    estPublic: false,
+    dateArchivage: null,
+    autorise: true
+  },
 
+  {
+    nom: "son propre univers public",
+    idUser: 5,
+    estPublic: true,
+    dateArchivage: null,
+    autorise: true
+  },
+
+  {
+    nom: "un univers public appartenant à autrui",
+    idUser: 8,
+    estPublic: true,
+    dateArchivage: null,
+    autorise: true
+  },
+
+  {
+    nom: "un univers privé appartenant à autrui",
+    idUser: 8,
+    estPublic: false,
+    dateArchivage: null,
+    autorise: false
+  },
+
+  {
+    nom: "un univers public archivé",
+    idUser: 8,
+    estPublic: true,
+    dateArchivage: new Date("2026-01-01"),
+    autorise: false
+  },
+
+  {
+    nom: "son propre univers archivé",
+    idUser: 5,
+    estPublic: false,
+    dateArchivage: new Date("2026-01-01"),
+    autorise: false
+  }
+];
+
+// Simuler l'application du filtre Prisma à l'univers.
+function universCorrespond(cas, filtre) {
+  return (
+    cas.dateArchivage === filtre.date_archivage &&
+    filtre.OR.some((condition) => {
+      if ("id_user" in condition) {
+        return cas.idUser === condition.id_user;
+      }
+
+      return cas.estPublic === condition.est_public;
+    })
+  );
+}
+
+// Tester la liste des personnages et la consultation individuelle
+// pour chaque scénario.
+for (const cas of casConsultation) {
+
+  test(`Lister les personnages : ${cas.nom}`, async () => {
+    const prisma = {
+      univers: {
+        findFirst: async ({ where, select }) => {
+          assert.deepEqual(where, {
+            id_univers: 3,
+            ...filtreConsultation
+          });
+
+          assert.equal(select.id_user, true);
+
+          assert.deepEqual(select.personnage.orderBy, {
+            nom_pers: "asc"
+          });
+
+          return universCorrespond(cas, where)
+            ? {
+                id_user: cas.idUser,
+                personnage: personnages
+              }
+            : null;
+        }
+      }
+    };
+
+    const res = await appeler("listerPersonnages", prisma, {
+      params: { id: "3" }
+    });
+
+    if (cas.autorise) {
+      assert.equal(res.statusCode, 200);
+
+      assert.deepEqual(res.body, {
+        personnages,
+        est_proprietaire: cas.idUser === 5
+      });
+
+    } else {
+      assert.equal(res.statusCode, 404);
+      assert.equal(res.body.error, "Univers introuvable.");
+    }
+  });
+
+  test(`Consulter un personnage : ${cas.nom}`, async () => {
+    const prisma = {
+      personnage: {
+        findFirst: async ({ where, select }) => {
+          assert.deepEqual(where, {
+            id_pers: 7,
+
+            univers: {
+              is: filtreConsultation
+            }
+          });
+
+          assert.equal(
+            select.univers.select.id_user,
+            true
+          );
+
+          return universCorrespond(cas, where.univers.is)
+            ? {
+                ...personnageExemple,
+
+                univers: {
+                  id_univers: 3,
+                  nom_univers: "Eldoria",
+                  id_user: cas.idUser
+                }
+              }
+            : null;
+        }
+      }
+    };
+
+    const res = await appeler("consulterPersonnage", prisma, {
+      params: { idPersonnage: "7" }
+    });
+
+    if (cas.autorise) {
+      assert.equal(res.statusCode, 200);
+
+      assert.deepEqual(res.body, {
+        personnage: {
+          ...personnageExemple,
+
+          univers: {
+            id_univers: 3,
+            nom_univers: "Eldoria"
+          },
+
+          est_proprietaire: cas.idUser === 5
+        }
+      });
+
+    } else {
+      assert.equal(res.statusCode, 404);
+      assert.equal(
+        res.body.error,
+        "Personnage introuvable."
+      );
+    }
+  });
+}
+
+test("Retourner une liste vide si l'univers ne contient aucun personnage", async () => {
   const prisma = {
     univers: {
-      async findFirst(options) {
-        filtreUnivers = options.where;
-        return { id_univers: 3 };
-      }
-    },
-
-    personnage: {
-      async findMany() {
-        return [
-          {
-            id_pers: 1,
-            id_univers: 3,
-            nom_pers: "Aeloria"
-          }
-        ];
-      }
+      findFirst: async () => ({
+        id_user: 8,
+        personnage: []
+      })
     }
   };
 
-  const { listerPersonnages } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { id: "3" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerPersonnages(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerPersonnages", prisma, {
+    params: { id: "3" }
   });
 
   assert.equal(res.statusCode, 200);
-  assert.equal(res.body.personnages.length, 1);
 
-  assert.deepEqual(filtreUnivers, {
-    id_univers: 3,
-    id_user: 5,
-    date_archivage: null
+  assert.deepEqual(res.body, {
+    personnages: [],
+    est_proprietaire: false
   });
 });
 
-test("Refuser les personnages d'un univers non autorisé", async () => {
-  let lectureEffectuee = false;
-
+test("Refuser un personnage inexistant", async () => {
   const prisma = {
-    univers: {
-      async findFirst() {
-        return null;
-      }
-    },
-
     personnage: {
-      async findMany() {
-        lectureEffectuee = true;
-        return [];
-      }
+      findFirst: async () => null
     }
   };
 
-  const { listerPersonnages } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { id: "3" },
-    session: { userId: 8 }
-  };
-
-  const res = creerReponse();
-
-  await listerPersonnages(req, res, (error) => {
-    throw error;
+  const res = await appeler("consulterPersonnage", prisma, {
+    params: { idPersonnage: "999" }
   });
 
   assert.equal(res.statusCode, 404);
-  assert.equal(lectureEffectuee, false);
+  assert.equal(res.body.error, "Personnage introuvable.");
 });
 
 // ==========================================
-// TESTS : LISTE GENERALE ET PAGINATION
+// READ : LISTE GÉNÉRALE ET PAGINATION
 // ==========================================
 
 test("Lister les personnages avec pagination", async () => {
@@ -122,11 +303,9 @@ test("Lister les personnages avec pagination", async () => {
 
   const prisma = {
     personnage: {
-      async count() {
-        return 45;
-      },
+      count: async () => 45,
 
-      async findMany(options) {
+      findMany: async (options) => {
         optionsPrisma = options;
 
         return Array.from({ length: 21 }, (_, index) => ({
@@ -137,19 +316,8 @@ test("Lister les personnages avec pagination", async () => {
     }
   };
 
-  const { listerTousPersonnages } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    query: { page: "1" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousPersonnages(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerTousPersonnages", prisma, {
+    query: { page: "1" }
   });
 
   assert.equal(res.statusCode, 200);
@@ -160,82 +328,63 @@ test("Lister les personnages avec pagination", async () => {
 
   assert.equal(optionsPrisma.skip, 0);
   assert.equal(optionsPrisma.take, 21);
+
+  assert.deepEqual(optionsPrisma.where, {
+    univers: {
+      is: filtreProprietaire
+    }
+  });
 });
 
 test("Refuser un numéro de page invalide", async () => {
-  let prismaAppele = false;
-
-  const { listerTousPersonnages } = createPersonnagesHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
-    query: { page: "-1" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousPersonnages(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerTousPersonnages", null, {
+    query: { page: "-1" }
   });
 
   assert.equal(res.statusCode, 400);
-  assert.equal(prismaAppele, false);
 });
 
 test("Filtrer les personnages par univers", async () => {
-  let optionsPrisma;
+  let filtreCount;
+  let filtreListe;
 
   const prisma = {
     personnage: {
-      async count() {
+      count: async ({ where }) => {
+        filtreCount = where;
         return 1;
       },
 
-      async findMany(options) {
-        optionsPrisma = options;
+      findMany: async ({ where }) => {
+        filtreListe = where;
         return [];
       }
     }
   };
 
-  const { listerTousPersonnages } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("listerTousPersonnages", prisma, {
     query: {
       page: "1",
       univers: "2"
-    },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await listerTousPersonnages(req, res, (error) => {
-    throw error;
+    }
   });
 
   assert.equal(res.statusCode, 200);
 
-  assert.deepEqual(optionsPrisma.where, {
+  const filtreAttendu = {
     id_univers: 2,
+
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
-  });
+  };
+
+  assert.deepEqual(filtreCount, filtreAttendu);
+  assert.deepEqual(filtreListe, filtreAttendu);
 });
 
 // ==========================================
-// TESTS : CRÉATION
+// CREATE : CRÉATION
 // ==========================================
 
 test("Créer un personnage dans un univers autorisé", async () => {
@@ -243,41 +392,36 @@ test("Créer un personnage dans un univers autorisé", async () => {
 
   const prisma = {
     univers: {
-      async findFirst() {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_univers: 3,
+          ...filtreProprietaire
+        });
+
         return { id_univers: 3 };
       }
     },
 
     personnage: {
-      async create(options) {
-        donneesCreees = options.data;
+      create: async ({ data }) => {
+        donneesCreees = data;
 
         return {
           id_pers: 1,
-          ...options.data
+          ...data
         };
       }
     }
   };
 
-  const { creerPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("creerPersonnage", prisma, {
     params: { id: "3" },
-    session: { userId: 5 },
+
     body: {
       nom_pers: " Aeloria ",
       desc_pers: "Une magicienne.",
       hist_pers: "Originaire d'Eldoria."
     }
-  };
-
-  const res = creerReponse();
-
-  await creerPersonnage(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 201);
@@ -292,153 +436,49 @@ test("Créer un personnage dans un univers autorisé", async () => {
 });
 
 test("Refuser la création d'un personnage sans nom", async () => {
-  let prismaAppele = false;
-
-  const { creerPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
+  const res = await appeler("creerPersonnage", null, {
     params: { id: "3" },
-    session: { userId: 5 },
-    body: {
-      nom_pers: "   "
-    }
-  };
-
-  const res = creerReponse();
-
-  await creerPersonnage(req, res, (error) => {
-    throw error;
+    body: { nom_pers: "   " }
   });
 
   assert.equal(res.statusCode, 400);
-  assert.equal(prismaAppele, false);
 });
 
 test("Refuser la création dans un univers non autorisé", async () => {
   const prisma = {
     univers: {
-      async findFirst() {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_univers: 3,
+          id_user: 8,
+          date_archivage: null
+        });
+
         return null;
       }
     },
 
     personnage: {
-      async create() {
+      create: async () => {
         assert.fail("Aucun personnage ne devrait être créé.");
       }
     }
   };
 
-  const { creerPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("creerPersonnage", prisma, {
     params: { id: "3" },
-    session: { userId: 8 },
+    userId: 8,
+
     body: {
       nom_pers: "Aeloria"
     }
-  };
-
-  const res = creerReponse();
-
-  await creerPersonnage(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 404);
 });
 
 // ==========================================
-// TESTS : CONSULTATION
-// ==========================================
-
-test("Consulter un personnage appartenant au propriétaire", async () => {
-  let filtrePrisma;
-
-  const prisma = {
-    personnage: {
-      async findFirst(options) {
-        filtrePrisma = options.where;
-
-        return {
-          id_pers: 7,
-          id_univers: 2,
-          nom_pers: "Aeloria",
-          univers: {
-            id_univers: 2,
-            nom_univers: "Eldoria"
-          }
-        };
-      }
-    }
-  };
-
-  const { consulterPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idPersonnage: "7" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await consulterPersonnage(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.personnage.id_pers, 7);
-
-  assert.deepEqual(filtrePrisma, {
-    id_pers: 7,
-    univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
-    }
-  });
-});
-
-test("Refuser la consultation d'un personnage inaccessible", async () => {
-  const prisma = {
-    personnage: {
-      async findFirst() {
-        return null;
-      }
-    }
-  };
-
-  const { consulterPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idPersonnage: "999" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await consulterPersonnage(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 404);
-  assert.equal(res.body.error, "Personnage introuvable.");
-});
-
-// ==========================================
-// TESTS : MODIFICATION
+// UPDATE : MODIFICATION
 // ==========================================
 
 test("Modifier un personnage appartenant au propriétaire", async () => {
@@ -446,41 +486,29 @@ test("Modifier un personnage appartenant au propriétaire", async () => {
 
   const prisma = {
     personnage: {
-      async updateMany(options) {
+      updateMany: async (options) => {
         optionsPrisma = options;
         return { count: 1 };
       }
     }
   };
 
-  const { modifierPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("modifierPersonnage", prisma, {
     params: { idPersonnage: "7" },
-    session: { userId: 5 },
+
     body: {
       nom_pers: "Aeloria la Grande",
       desc_pers: "Une puissante magicienne."
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierPersonnage(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 200);
 
   assert.deepEqual(optionsPrisma.where, {
     id_pers: 7,
+
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   });
 
@@ -493,63 +521,98 @@ test("Modifier un personnage appartenant au propriétaire", async () => {
 test("Refuser la modification d'un personnage inaccessible", async () => {
   const prisma = {
     personnage: {
-      async updateMany() {
+      updateMany: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_pers: 999,
+
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
         return { count: 0 };
       }
     }
   };
 
-  const { modifierPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("modifierPersonnage", prisma, {
     params: { idPersonnage: "999" },
-    session: { userId: 5 },
+
     body: {
       nom_pers: "Nouveau nom"
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierPersonnage(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 404);
+  assert.equal(res.body.error, "Personnage introuvable.");
 });
 
 test("Refuser la modification d'un champ interdit", async () => {
-  let prismaAppele = false;
-
-  const { modifierPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => {
-      prismaAppele = true;
-      return {};
-    }
-  });
-
-  const req = {
+  const res = await appeler("modifierPersonnage", null, {
     params: { idPersonnage: "7" },
-    session: { userId: 5 },
+
     body: {
       id_univers: 99
     }
-  };
-
-  const res = creerReponse();
-
-  await modifierPersonnage(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 400);
-  assert.equal(prismaAppele, false);
+});
+
+test("Refuser la modification des associations d'un personnage public appartenant à autrui", async () => {
+  // La vérification du propriétaire doit être effectuée
+  // même lorsque seuls les liens sont modifiés.
+  const tx = {
+    personnage: {
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_pers: 7,
+
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
+        return null;
+      }
+    },
+
+    pers_faction: {
+      deleteMany: async () => {
+        assert.fail(
+          "Les factions ne doivent pas être retirées."
+        );
+      }
+    },
+
+    pers_evenement: {
+      deleteMany: async () => {
+        assert.fail(
+          "Les événements ne doivent pas être retirés."
+        );
+      }
+    }
+  };
+
+  const prisma = {
+    $transaction: async (action) => action(tx)
+  };
+
+  const res = await appeler("modifierPersonnage", prisma, {
+    params: { idPersonnage: "7" },
+
+    body: {
+      factions: [],
+      evenements: []
+    }
+  });
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body.error, "Personnage introuvable.");
 });
 
 // ==========================================
-// TESTS : SUPPRESSION
+// DELETE : SUPPRESSION
 // ==========================================
 
 test("Supprimer un personnage appartenant au propriétaire", async () => {
@@ -557,37 +620,24 @@ test("Supprimer un personnage appartenant au propriétaire", async () => {
 
   const prisma = {
     personnage: {
-      async deleteMany(options) {
-        filtrePrisma = options.where;
+      deleteMany: async ({ where }) => {
+        filtrePrisma = where;
         return { count: 1 };
       }
     }
   };
 
-  const { supprimerPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idPersonnage: "7" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await supprimerPersonnage(req, res, (error) => {
-    throw error;
+  const res = await appeler("supprimerPersonnage", prisma, {
+    params: { idPersonnage: "7" }
   });
 
   assert.equal(res.statusCode, 200);
 
   assert.deepEqual(filtrePrisma, {
     id_pers: 7,
+
     univers: {
-      is: {
-        id_user: 5,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   });
 });
@@ -595,25 +645,22 @@ test("Supprimer un personnage appartenant au propriétaire", async () => {
 test("Refuser la suppression d'un personnage inaccessible", async () => {
   const prisma = {
     personnage: {
-      async deleteMany() {
+      deleteMany: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_pers: 999,
+
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
         return { count: 0 };
       }
     }
   };
 
-  const { supprimerPersonnage } = createPersonnagesHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idPersonnage: "999" },
-    session: { userId: 5 }
-  };
-
-  const res = creerReponse();
-
-  await supprimerPersonnage(req, res, (error) => {
-    throw error;
+  const res = await appeler("supprimerPersonnage", prisma, {
+    params: { idPersonnage: "999" }
   });
 
   assert.equal(res.statusCode, 404);

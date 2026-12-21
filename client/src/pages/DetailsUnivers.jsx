@@ -2,31 +2,50 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { useAuth } from "../contexts/AuthContext.jsx";
+
 import {
   obtenirUnivers,
   archiverUnivers
 } from "../services/univers.js";
+
 import ListeLieux from "../components/ListeLieux.jsx";
 import ListeEvenements from "../components/ListeEvenements.jsx";
 import ListeFactions from "../components/ListeFactions.jsx";
 import ListePersonnages from "../components/ListePersonnages.jsx";
 
 export default function DetailsUnivers() {
-  // Recuperer l'identifiant dans l'URL.
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const { utilisateur, chargement: chargementAuth } = useAuth();
+  const {
+    utilisateur,
+    chargement: chargementAuth
+  } = useAuth();
 
   const [univers, setUnivers] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
-  const [archivageEnCours, setArchivageEnCours] = useState(false);
-  const [erreurArchivage, setErreurArchivage] = useState("");
 
+  const [archivageEnCours, setArchivageEnCours] =
+    useState(false);
+  const [erreurArchivage, setErreurArchivage] =
+    useState("");
+
+  // Déterminer les permissions de consultation.
+  const estProprietaire =
+    univers?.est_proprietaire === true;
+
+  const estActif =
+    univers?.date_archivage === null;
+
+  const lectureSeule = !estProprietaire;
+
+  const peutConsulterContenu =
+    estActif &&
+    (estProprietaire || univers?.est_public === true);
+
+  // Charger les informations de l'univers.
   useEffect(() => {
-
-    // Attendre la verification de la session.
     if (chargementAuth) return;
 
     if (!utilisateur) {
@@ -40,12 +59,17 @@ export default function DetailsUnivers() {
     async function chargerUnivers() {
       setChargement(true);
       setErreur("");
+      setErreurArchivage("");
       setUnivers(null);
 
       try {
         const donnees = await obtenirUnivers(id);
 
         if (actif) {
+          if (!donnees.univers) {
+            throw new Error("Univers introuvable.");
+          }
+
           setUnivers(donnees.univers);
         }
 
@@ -68,37 +92,40 @@ export default function DetailsUnivers() {
     };
   }, [id, utilisateur, chargementAuth]);
 
+  // Archiver l'univers après confirmation.
   async function gererArchivage() {
-        if (!univers?.est_proprietaire || archivageEnCours) {
-            return;
-        }
-
-        const confirmation = window.confirm(
-            "Voulez-vous supprimer cet univers ? " +
-            "Vous pourrez le restaurer depuis la corbeille " +
-            "pendant les sept prochains jours."
-        );
-
-        if (!confirmation) {
-            return;
-        }
-
-        setArchivageEnCours(true);
-        setErreurArchivage("");
-
-        try {
-            await archiverUnivers(univers.id_univers);
-
-            // Retour à la liste des univers actifs.
-            navigate("/univers");
-
-        } catch (error) {
-            setErreurArchivage(error.message);
-
-        } finally {
-            setArchivageEnCours(false);
-        }
+    if (
+      !univers ||
+      !estProprietaire ||
+      !estActif ||
+      archivageEnCours
+    ) {
+      return;
     }
+
+    const confirmation = window.confirm(
+      "Voulez-vous supprimer cet univers ? " +
+      "Vous pourrez le restaurer depuis la corbeille " +
+      "pendant les sept prochains jours."
+    );
+
+    if (!confirmation) return;
+
+    setArchivageEnCours(true);
+    setErreurArchivage("");
+
+    try {
+      await archiverUnivers(univers.id_univers);
+
+      navigate("/univers");
+
+    } catch (error) {
+      setErreurArchivage(error.message);
+
+    } finally {
+      setArchivageEnCours(false);
+    }
+  }
 
   if (chargementAuth) {
     return (
@@ -112,7 +139,11 @@ export default function DetailsUnivers() {
     return (
       <main>
         <h2>Accès réservé</h2>
-        <p>Vous devez être connecté pour consulter cet univers.</p>
+
+        <p>
+          Vous devez être connecté pour consulter cet univers.
+        </p>
+
         <Link to="/connexion">Se connecter</Link>
       </main>
     );
@@ -121,65 +152,84 @@ export default function DetailsUnivers() {
   return (
     <main>
       <p>
-        <Link to="/univers">
-          Retour à mes univers
-        </Link>
+        {univers && !estProprietaire ? (
+          <Link to="/recherche">
+            Retour à la recherche
+          </Link>
+        ) : (
+          <Link to="/univers">
+            Retour à mes univers
+          </Link>
+        )}
       </p>
 
-      {chargement && <p>Chargement de l'univers...</p>}
+      {chargement && (
+        <p>Chargement de l'univers...</p>
+      )}
 
-      {erreur && <p role="alert">{erreur}</p>}
+      {erreur && (
+        <p role="alert">{erreur}</p>
+      )}
 
       {!chargement && !erreur && univers && (
         <article>
-            <h2>{univers.nom_univers}</h2>
-            
-    {univers.est_proprietaire && (
-        <div>
-            <p>
-                <Link to={`/univers/${univers.id_univers}/modifier`}>
-                    Modifier l'univers
-                </Link>
-            </p>
+          <h1>{univers.nom_univers}</h1>
 
-            <button
+          <p>
+            {univers.est_public
+              ? "Univers public"
+              : "Univers privé"}
+          </p>
+
+          {univers.date_archivage != null && (
+            <p>Cet univers est archivé.</p>
+          )}
+
+          {/* Actions réservées au propriétaire. */}
+          {estProprietaire && estActif && (
+            <div>
+              <p>
+                <Link
+                  to={`/univers/${univers.id_univers}/modifier`}
+                >
+                  Modifier l'univers
+                </Link>
+              </p>
+
+              <button
                 type="button"
                 onClick={gererArchivage}
                 disabled={archivageEnCours}
-            >
-            {archivageEnCours
-                ? "Archivage en cours..."
-                : "Supprimer l'univers"}
-            </button>
+              >
+                {archivageEnCours
+                  ? "Archivage en cours..."
+                  : "Supprimer l'univers"}
+              </button>
 
-            {erreurArchivage && (
+              {erreurArchivage && (
                 <p role="alert">{erreurArchivage}</p>
-            )}
-        </div>
-    )}
+              )}
+            </div>
+          )}
 
-
-            <p>
-                {univers.est_public ? "Univers public" : "Univers privé"}
-            </p>
-
+          {/* Description toujours affichée. */}
           <section>
-            <h3>Description</h3>
+            <h2>Description</h2>
 
             <p>
-              {univers.desc_univers ||
+              {univers.desc_univers?.trim() ||
                 "Aucune description pour cet univers."}
             </p>
           </section>
 
-          <section>
-            {univers.histoire_univers && (
-              <section>
-                <h3>Histoire</h3>
-                <p>{univers.histoire_univers}</p>
-              </section>
-            )}
-          </section>
+          {/* Histoire facultative. */}
+          {univers.histoire_univers?.trim() && (
+            <section>
+              <h2>Histoire</h2>
+
+              <p>{univers.histoire_univers}</p>
+            </section>
+          )}
 
           <p>
             Créé le{" "}
@@ -188,22 +238,32 @@ export default function DetailsUnivers() {
             ).toLocaleDateString("fr-CA")}
           </p>
 
-          {univers.est_proprietaire && !univers.date_archivage && (
+          {/* Contenu de l'encyclopédie. */}
+          {peutConsulterContenu && (
             <>
-              <ListeLieux idUnivers={univers.id_univers} />
+              <ListeLieux
+                idUnivers={univers.id_univers}
+                lectureSeule={lectureSeule}
+              />
 
-              <ListeEvenements idUnivers={univers.id_univers} />
+              <ListeEvenements
+                idUnivers={univers.id_univers}
+                lectureSeule={lectureSeule}
+              />
 
-              <ListeFactions idUnivers={univers.id_univers} />
+              <ListeFactions
+                idUnivers={univers.id_univers}
+                lectureSeule={lectureSeule}
+              />
 
-              <ListePersonnages idUnivers={univers.id_univers} />
+              <ListePersonnages
+                idUnivers={univers.id_univers}
+                lectureSeule={lectureSeule}
+              />
             </>
           )}
-
         </article>
       )}
-
     </main>
   );
-
 }

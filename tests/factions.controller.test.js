@@ -3,9 +3,30 @@ import assert from "node:assert/strict";
 
 import { createFactionsHandlers } from "../src/controllers/factions.controller.js";
 
-// Simuler la réponse Express.
-function creerReponse() {
-  return {
+// Simuler une requête et une réponse Express.
+async function appeler(
+  handler,
+  prisma,
+  { params = {}, body = {}, query = {}, userId = 1 } = {}
+) {
+  const handlers = createFactionsHandlers({
+    getPrisma: async () => {
+      if (!prisma) {
+        throw new Error("Prisma ne devrait pas être appelé.");
+      }
+
+      return prisma;
+    }
+  });
+
+  const req = {
+    params,
+    body,
+    query,
+    session: { userId }
+  };
+
+  const res = {
     statusCode: 200,
     body: null,
 
@@ -19,78 +40,89 @@ function creerReponse() {
       return this;
     }
   };
+
+  await handlers[handler](req, res, (error) => {
+    throw error;
+  });
+
+  return res;
 }
 
-// Simuler une requête de création de faction.
-function creerRequete(body = {}, idUnivers = "1") {
-  return {
-    params: { id: idUnivers },
-    body,
-    session: { userId: 1 }
-  };
-}
+// Filtres attendus pour un utilisateur dont l'identifiant est 1.
+const filtreProprietaire = {
+  id_user: 1,
+  date_archivage: null
+};
+
+const filtreConsultation = {
+  date_archivage: null,
+  OR: [
+    { id_user: 1 },
+    { est_public: true }
+  ]
+};
+
+const factionExemple = {
+  id_faction: 1,
+  id_univers: 1,
+  nom_faction: "Guilde des mages",
+  desc_faction: "Une organisation de magiciens.",
+  hist_faction: null
+};
+
+// =====================================
+// CRÉATION
+// =====================================
 
 test("Créer une faction avec des données valides", async () => {
-  const factionCreee = {
-    id_faction: 1,
-    id_univers: 1,
-    nom_faction: "Guilde des mages",
-    desc_faction: "Une organisation de magiciens.",
-    hist_faction: null
-  };
-
   let donneesRecues;
 
   const prisma = {
     univers: {
-      findFirst: async () => ({ id_univers: 1 })
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_univers: 1,
+          ...filtreProprietaire
+        });
+
+        return { id_univers: 1 };
+      }
     },
+
     faction: {
-      create: async (options) => {
-        donneesRecues = options.data;
-        return factionCreee;
+      create: async ({ data }) => {
+        donneesRecues = data;
+        return factionExemple;
       }
     }
   };
 
-  const { creerFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = creerRequete({
-    nom_faction: "  Guilde des mages  ",
-    desc_faction: "Une organisation de magiciens."
-  });
-
-  const res = creerReponse();
-
-  await creerFaction(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 201);
-  assert.deepEqual(res.body, { faction: factionCreee });
-
-  assert.equal(donneesRecues.nom_faction, "Guilde des mages");
-  assert.equal(donneesRecues.id_univers, 1);
-  assert.equal(donneesRecues.hist_faction, null);
-});
-
-test("Refuser une faction avec un nom vide", async () => {
-  const { creerFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
+  const res = await appeler("creerFaction", prisma, {
+    params: { id: "1" },
+    body: {
+      nom_faction: "  Guilde des mages  ",
+      desc_faction: "Une organisation de magiciens."
     }
   });
 
-  const req = creerRequete({
-    nom_faction: "   "
+  assert.equal(res.statusCode, 201);
+
+  assert.deepEqual(res.body, {
+    faction: factionExemple
   });
 
-  const res = creerReponse();
+  assert.deepEqual(donneesRecues, {
+    id_univers: 1,
+    nom_faction: "Guilde des mages",
+    desc_faction: "Une organisation de magiciens.",
+    hist_faction: null
+  });
+});
 
-  await creerFaction(req, res, (error) => {
-    throw error;
+test("Refuser une faction avec un nom vide", async () => {
+  const res = await appeler("creerFaction", null, {
+    params: { id: "1" },
+    body: { nom_faction: "   " }
   });
 
   assert.equal(res.statusCode, 400);
@@ -98,41 +130,21 @@ test("Refuser une faction avec un nom vide", async () => {
 });
 
 test("Refuser une faction avec un nom trop long", async () => {
-  const { creerFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = creerRequete({
-    nom_faction: "A".repeat(151)
-  });
-
-  const res = creerReponse();
-
-  await creerFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("creerFaction", null, {
+    params: { id: "1" },
+    body: { nom_faction: "A".repeat(151) }
   });
 
   assert.equal(res.statusCode, 400);
 });
 
 test("Refuser une description invalide", async () => {
-  const { creerFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
+  const res = await appeler("creerFaction", null, {
+    params: { id: "1" },
+    body: {
+      nom_faction: "Guilde des mages",
+      desc_faction: 123
     }
-  });
-
-  const req = creerRequete({
-    nom_faction: "Guilde des mages",
-    desc_faction: 123
-  });
-
-  const res = creerReponse();
-
-  await creerFaction(req, res, (error) => {
-    throw error;
   });
 
   assert.equal(res.statusCode, 400);
@@ -140,15 +152,19 @@ test("Refuser une description invalide", async () => {
 
 test("Refuser la création dans un univers inaccessible", async () => {
   let creationAppelee = false;
-  let filtreUnivers;
 
   const prisma = {
     univers: {
-      findFirst: async (options) => {
-        filtreUnivers = options.where;
+      findFirst: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_univers: 1,
+          ...filtreProprietaire
+        });
+
         return null;
       }
     },
+
     faction: {
       create: async () => {
         creationAppelee = true;
@@ -156,199 +172,234 @@ test("Refuser la création dans un univers inaccessible", async () => {
     }
   };
 
-  const { creerFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = creerRequete({
-    nom_faction: "Guilde des mages"
-  });
-
-  const res = creerReponse();
-
-  await creerFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("creerFaction", prisma, {
+    params: { id: "1" },
+    body: { nom_faction: "Guilde des mages" }
   });
 
   assert.equal(res.statusCode, 404);
   assert.equal(creationAppelee, false);
-
-  assert.deepEqual(filtreUnivers, {
-    id_univers: 1,
-    id_user: 1,
-    date_archivage: null
-  });
 });
 
 test("Refuser un identifiant d'univers invalide", async () => {
-  const { creerFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = creerRequete(
-    { nom_faction: "Guilde des mages" },
-    "abc"
-  );
-
-  const res = creerReponse();
-
-  await creerFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("creerFaction", null, {
+    params: { id: "abc" },
+    body: { nom_faction: "Guilde des mages" }
   });
 
   assert.equal(res.statusCode, 400);
 });
 
-test("Lister les factions d'un univers autorisé", async () => {
-  const factions = [
-    { id_faction: 1, nom_faction: "Guilde des mages" },
-    { id_faction: 2, nom_faction: "Ordre des chevaliers" }
-  ];
+// =====================================
+// CONSULTATION DES UNIVERS
+// =====================================
 
-  let optionsRecues;
+const factions = [
+  factionExemple,
 
-  const prisma = {
-    univers: {
-      findFirst: async () => ({ id_univers: 1 })
-    },
-    faction: {
-      findMany: async (options) => {
-        optionsRecues = options;
-        return factions;
-      }
-    }
-  };
-
-  const { listerFactions } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = creerRequete();
-  const res = creerReponse();
-
-  await listerFactions(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, { factions });
-  assert.deepEqual(optionsRecues.where, { id_univers: 1 });
-  assert.deepEqual(optionsRecues.orderBy, { nom_faction: "asc" });
-});
-
-test("Refuser de lister les factions d'un univers inaccessible", async () => {
-  let listeAppelee = false;
-
-  const prisma = {
-    univers: {
-      findFirst: async () => null
-    },
-    faction: {
-      findMany: async () => {
-        listeAppelee = true;
-        return [];
-      }
-    }
-  };
-
-  const { listerFactions } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = creerRequete();
-  const res = creerReponse();
-
-  await listerFactions(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 404);
-  assert.equal(listeAppelee, false);
-});
-
-test("Consulter les détails d'une faction autorisée", async () => {
-  const faction = {
-    id_faction: 1,
+  {
+    id_faction: 2,
     id_univers: 1,
-    nom_faction: "Guilde des mages",
-    desc_faction: "Une organisation de magiciens.",
-    hist_faction: null,
-    univers: {
-      id_univers: 1,
-      nom_univers: "Eldoria"
-    }
-  };
+    nom_faction: "Ordre des chevaliers",
+    desc_faction: null,
+    hist_faction: null
+  }
+];
 
-  let filtreRecu;
+// Cas de consultation d'un univers par un utilisateur connecté.
+const casConsultation = [
+  {
+    nom: "son propre univers privé",
+    idUser: 1,
+    estPublic: false,
+    dateArchivage: null,
+    autorise: true
+  },
 
-  const prisma = {
-    faction: {
-      findFirst: async (options) => {
-        filtreRecu = options.where;
-        return faction;
+  {
+    nom: "son propre univers public",
+    idUser: 1,
+    estPublic: true,
+    dateArchivage: null,
+    autorise: true
+  },
+
+  {
+    nom: "un univers public appartenant à autrui",
+    idUser: 2,
+    estPublic: true,
+    dateArchivage: null,
+    autorise: true
+  },
+
+  {
+    nom: "un univers privé appartenant à autrui",
+    idUser: 2,
+    estPublic: false,
+    dateArchivage: null,
+    autorise: false
+  },
+
+  {
+    nom: "un univers public archivé",
+    idUser: 2,
+    estPublic: true,
+    dateArchivage: new Date("2026-01-01"),
+    autorise: false
+  },
+
+  {
+    nom: "son propre univers archivé",
+    idUser: 1,
+    estPublic: false,
+    dateArchivage: new Date("2026-01-01"),
+    autorise: false
+  }
+];
+
+// Simuler l'application du filtre Prisma à l'univers.
+function universCorrespond(cas, filtre) {
+  return (
+    cas.dateArchivage === filtre.date_archivage &&
+    filtre.OR.some((condition) => {
+      if ("id_user" in condition) {
+        return cas.idUser === condition.id_user;
       }
-    }
-  };
 
-  const { consulterFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
+      return cas.estPublic === condition.est_public;
+    })
+  );
+}
+
+// Tester la liste et les détails pour chaque cas de consultation.
+for (const cas of casConsultation) {
+
+  test(`Lister les factions : ${cas.nom}`, async () => {
+    const prisma = {
+      univers: {
+        findFirst: async ({ where, select }) => {
+          assert.deepEqual(where, {
+            id_univers: 1,
+            ...filtreConsultation
+          });
+
+          assert.equal(select.id_user, true);
+
+          assert.deepEqual(select.faction.orderBy, {
+            nom_faction: "asc"
+          });
+
+          return universCorrespond(cas, where)
+            ? {
+                id_user: cas.idUser,
+                faction: factions
+              }
+            : null;
+        }
+      }
+    };
+
+    const res = await appeler("listerFactions", prisma, {
+      params: { id: "1" }
+    });
+
+    if (cas.autorise) {
+      assert.equal(res.statusCode, 200);
+
+      assert.deepEqual(res.body, {
+        factions,
+        est_proprietaire: cas.idUser === 1
+      });
+
+    } else {
+      assert.equal(res.statusCode, 404);
+      assert.equal(res.body.error, "Univers introuvable.");
+    }
   });
 
-  const req = {
-    params: { idFaction: "1" },
-    session: { userId: 1 }
+  test(`Consulter une faction : ${cas.nom}`, async () => {
+    const prisma = {
+      faction: {
+        findFirst: async ({ where, select }) => {
+          assert.deepEqual(where, {
+            id_faction: 1,
+            univers: {
+              is: filtreConsultation
+            }
+          });
+
+          assert.equal(select.univers.select.id_user, true);
+
+          return universCorrespond(cas, where.univers.is)
+            ? {
+                ...factionExemple,
+
+                univers: {
+                  id_univers: 1,
+                  nom_univers: "Eldoria",
+                  id_user: cas.idUser
+                }
+              }
+            : null;
+        }
+      }
+    };
+
+    const res = await appeler("consulterFaction", prisma, {
+      params: { idFaction: "1" }
+    });
+
+    if (cas.autorise) {
+      assert.equal(res.statusCode, 200);
+
+      assert.deepEqual(res.body, {
+        faction: {
+          ...factionExemple,
+
+          univers: {
+            id_univers: 1,
+            nom_univers: "Eldoria"
+          },
+
+          est_proprietaire: cas.idUser === 1
+        }
+      });
+
+    } else {
+      assert.equal(res.statusCode, 404);
+      assert.equal(res.body.error, "Faction introuvable.");
+    }
+  });
+}
+
+test("Retourner une liste vide si l'univers ne contient aucune faction", async () => {
+  const prisma = {
+    univers: {
+      findFirst: async () => ({
+        id_user: 2,
+        faction: []
+      })
+    }
   };
 
-  const res = creerReponse();
-
-  await consulterFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerFactions", prisma, {
+    params: { id: "1" }
   });
 
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, { faction });
 
-  assert.deepEqual(filtreRecu, {
-    id_faction: 1,
-    univers: {
-      is: {
-        id_user: 1,
-        date_archivage: null
-      }
-    }
+  assert.deepEqual(res.body, {
+    factions: [],
+    est_proprietaire: false
   });
 });
 
-test("Refuser la consultation d'une faction inaccessible", async () => {
-  const prisma = {
-    faction: {
-      findFirst: async () => null
-    }
-  };
-
-  const { consulterFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idFaction: "99" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await consulterFaction(req, res, (error) => {
-    throw error;
-  });
-
-  assert.equal(res.statusCode, 404);
-  assert.match(res.body.error, /faction introuvable/i);
-});
+// =====================================
+// LISTE GÉNÉRALE ET PAGINATION
+// =====================================
 
 test("Lister les factions avec pagination", async () => {
-  const factions = Array.from({ length: 21 }, (_, i) => ({
+  const liste = Array.from({ length: 21 }, (_, i) => ({
     id_faction: i + 1,
     nom_faction: `Faction ${i + 1}`
   }));
@@ -358,26 +409,16 @@ test("Lister les factions avec pagination", async () => {
   const prisma = {
     faction: {
       count: async () => 45,
+
       findMany: async (options) => {
         optionsRecues = options;
-        return factions;
+        return liste;
       }
     }
   };
 
-  const { listerToutesFactions } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    query: { page: "1" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await listerToutesFactions(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerToutesFactions", prisma, {
+    query: { page: "1" }
   });
 
   assert.equal(res.statusCode, 200);
@@ -385,15 +426,21 @@ test("Lister les factions avec pagination", async () => {
   assert.equal(res.body.page, 1);
   assert.equal(res.body.totalPages, 3);
   assert.equal(res.body.pageSuivante, true);
-
   assert.equal(optionsRecues.skip, 0);
   assert.equal(optionsRecues.take, 21);
+
+  assert.deepEqual(optionsRecues.where, {
+    univers: {
+      is: filtreProprietaire
+    }
+  });
 });
 
 test("Calculer correctement la dernière page", async () => {
   const prisma = {
     faction: {
       count: async () => 45,
+
       findMany: async () => [
         { id_faction: 41 },
         { id_faction: 42 },
@@ -404,19 +451,8 @@ test("Calculer correctement la dernière page", async () => {
     }
   };
 
-  const { listerToutesFactions } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    query: { page: "3" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await listerToutesFactions(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerToutesFactions", prisma, {
+    query: { page: "3" }
   });
 
   assert.equal(res.statusCode, 200);
@@ -432,30 +468,29 @@ test("Filtrer les factions par univers", async () => {
 
   const prisma = {
     faction: {
-      count: async (options) => {
-        filtreCount = options.where;
+      count: async ({ where }) => {
+        filtreCount = where;
         return 1;
       },
-      findMany: async (options) => {
-        filtreListe = options.where;
-        return [{ id_faction: 5, nom_faction: "Guilde" }];
+
+      findMany: async ({ where }) => {
+        filtreListe = where;
+
+        return [
+          {
+            id_faction: 5,
+            nom_faction: "Guilde"
+          }
+        ];
       }
     }
   };
 
-  const { listerToutesFactions } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    query: { page: "1", univers: "2" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await listerToutesFactions(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerToutesFactions", prisma, {
+    query: {
+      page: "1",
+      univers: "2"
+    }
   });
 
   assert.equal(res.statusCode, 200);
@@ -463,10 +498,7 @@ test("Filtrer les factions par univers", async () => {
   const filtreAttendu = {
     id_univers: 2,
     univers: {
-      is: {
-        id_user: 1,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   };
 
@@ -475,26 +507,16 @@ test("Filtrer les factions par univers", async () => {
 });
 
 test("Refuser un numéro de page invalide", async () => {
-  const { listerToutesFactions } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = {
-    query: { page: "0" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await listerToutesFactions(req, res, (error) => {
-    throw error;
+  const res = await appeler("listerToutesFactions", null, {
+    query: { page: "0" }
   });
 
   assert.equal(res.statusCode, 400);
 });
 
+// =====================================
+// MODIFICATION
+// =====================================
 
 test("Modifier une faction avec des données valides", async () => {
   let filtreRecu;
@@ -502,32 +524,23 @@ test("Modifier une faction avec des données valides", async () => {
 
   const prisma = {
     faction: {
-      updateMany: async (options) => {
-        filtreRecu = options.where;
-        modificationsRecues = options.data;
+      updateMany: async ({ where, data }) => {
+        filtreRecu = where;
+        modificationsRecues = data;
+
         return { count: 1 };
       }
     }
   };
 
-  const { modifierFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("modifierFaction", prisma, {
     params: { idFaction: "1" },
+
     body: {
       nom_faction: "  Ordre des chevaliers  ",
       desc_faction: "  Une faction militaire  ",
       hist_faction: null
-    },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await modifierFaction(req, res, (error) => {
-    throw error;
+    }
   });
 
   assert.equal(res.statusCode, 200);
@@ -542,53 +555,24 @@ test("Modifier une faction avec des données valides", async () => {
   assert.deepEqual(filtreRecu, {
     id_faction: 1,
     univers: {
-      is: {
-        id_user: 1,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   });
 });
 
 test("Refuser la modification avec un nom vide", async () => {
-  const { modifierFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = {
+  const res = await appeler("modifierFaction", null, {
     params: { idFaction: "1" },
-    body: { nom_faction: "   " },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await modifierFaction(req, res, (error) => {
-    throw error;
+    body: { nom_faction: "   " }
   });
 
   assert.equal(res.statusCode, 400);
 });
 
 test("Refuser les champs de modification non autorisés", async () => {
-  const { modifierFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = {
+  const res = await appeler("modifierFaction", null, {
     params: { idFaction: "1" },
-    body: { id_univers: 99 },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await modifierFaction(req, res, (error) => {
-    throw error;
+    body: { id_univers: 99 }
   });
 
   assert.equal(res.statusCode, 400);
@@ -597,24 +581,22 @@ test("Refuser les champs de modification non autorisés", async () => {
 test("Refuser la modification d'une faction inaccessible", async () => {
   const prisma = {
     faction: {
-      updateMany: async () => ({ count: 0 })
+      updateMany: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_faction: 99,
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
+        return { count: 0 };
+      }
     }
   };
 
-  const { modifierFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
+  const res = await appeler("modifierFaction", prisma, {
     params: { idFaction: "99" },
-    body: { nom_faction: "Nouveau nom" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await modifierFaction(req, res, (error) => {
-    throw error;
+    body: { nom_faction: "Nouveau nom" }
   });
 
   assert.equal(res.statusCode, 404);
@@ -622,67 +604,46 @@ test("Refuser la modification d'une faction inaccessible", async () => {
 });
 
 test("Refuser un identifiant de faction invalide lors de la modification", async () => {
-  const { modifierFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = {
+  const res = await appeler("modifierFaction", null, {
     params: { idFaction: "abc" },
-    body: { nom_faction: "Nouveau nom" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await modifierFaction(req, res, (error) => {
-    throw error;
+    body: { nom_faction: "Nouveau nom" }
   });
 
   assert.equal(res.statusCode, 400);
 });
 
+// =====================================
+// SUPPRESSION
+// =====================================
+
 test("Supprimer une faction appartenant au propriétaire", async () => {
-  let optionsRecues;
+  let filtreRecu;
 
   const prisma = {
     faction: {
-      deleteMany: async (options) => {
-        optionsRecues = options;
+      deleteMany: async ({ where }) => {
+        filtreRecu = where;
+
         return { count: 1 };
       }
     }
   };
 
-  const { supprimerFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idFaction: "1" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await supprimerFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("supprimerFaction", prisma, {
+    params: { idFaction: "1" }
   });
 
   assert.equal(res.statusCode, 200);
+
   assert.equal(
     res.body.message,
     "Faction supprimée avec succès."
   );
 
-  assert.deepEqual(optionsRecues.where, {
+  assert.deepEqual(filtreRecu, {
     id_faction: 1,
     univers: {
-      is: {
-        id_user: 1,
-        date_archivage: null
-      }
+      is: filtreProprietaire
     }
   });
 });
@@ -690,23 +651,21 @@ test("Supprimer une faction appartenant au propriétaire", async () => {
 test("Refuser la suppression d'une faction inaccessible", async () => {
   const prisma = {
     faction: {
-      deleteMany: async () => ({ count: 0 })
+      deleteMany: async ({ where }) => {
+        assert.deepEqual(where, {
+          id_faction: 99,
+          univers: {
+            is: filtreProprietaire
+          }
+        });
+
+        return { count: 0 };
+      }
     }
   };
 
-  const { supprimerFaction } = createFactionsHandlers({
-    getPrisma: async () => prisma
-  });
-
-  const req = {
-    params: { idFaction: "99" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await supprimerFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("supprimerFaction", prisma, {
+    params: { idFaction: "99" }
   });
 
   assert.equal(res.statusCode, 404);
@@ -714,21 +673,8 @@ test("Refuser la suppression d'une faction inaccessible", async () => {
 });
 
 test("Refuser la suppression avec un identifiant invalide", async () => {
-  const { supprimerFaction } = createFactionsHandlers({
-    getPrisma: async () => {
-      throw new Error("Prisma ne devrait pas être appelé.");
-    }
-  });
-
-  const req = {
-    params: { idFaction: "abc" },
-    session: { userId: 1 }
-  };
-
-  const res = creerReponse();
-
-  await supprimerFaction(req, res, (error) => {
-    throw error;
+  const res = await appeler("supprimerFaction", null, {
+    params: { idFaction: "abc" }
   });
 
   assert.equal(res.statusCode, 400);

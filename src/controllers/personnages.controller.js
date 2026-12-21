@@ -234,7 +234,7 @@ export function createPersonnagesHandlers({ getPrisma }) {
     });
   }
 
-  // Lister les personnages d'un univers.
+  // Lister les personnages d'un univers accessible.
   async function listerPersonnages(req, res, next) {
     try {
       const idUnivers = identifiantValide(req.params.id);
@@ -247,11 +247,37 @@ export function createPersonnagesHandlers({ getPrisma }) {
 
       const prisma = await getPrisma();
 
-      const univers = await obtenirUniversAutorise(
-        prisma,
-        idUnivers,
-        req.session.userId
-      );
+      // Autoriser le propriétaire ou un visiteur
+      // si l'univers est public et actif.
+      const univers = await prisma.univers.findFirst({
+        where: {
+          id_univers: idUnivers,
+          date_archivage: null,
+
+          OR: [
+            { id_user: req.session.userId },
+            { est_public: true }
+          ]
+        },
+
+        select: {
+          id_user: true,
+
+          personnage: {
+            orderBy: {
+              nom_pers: "asc"
+            },
+
+            select: {
+              id_pers: true,
+              id_univers: true,
+              nom_pers: true,
+              desc_pers: true,
+              hist_pers: true
+            }
+          }
+        }
+      });
 
       if (!univers) {
         return res.status(404).json({
@@ -259,19 +285,11 @@ export function createPersonnagesHandlers({ getPrisma }) {
         });
       }
 
-      const personnages = await prisma.personnage.findMany({
-        where: { id_univers: idUnivers },
-        orderBy: { nom_pers: "asc" },
-        select: {
-          id_pers: true,
-          id_univers: true,
-          nom_pers: true,
-          desc_pers: true,
-          hist_pers: true
-        }
+      return res.status(200).json({
+        personnages: univers.personnage,
+        est_proprietaire:
+          univers.id_user === req.session.userId
       });
-
-      return res.status(200).json({ personnages });
 
     } catch (error) {
       next(error);
@@ -550,7 +568,7 @@ export function createPersonnagesHandlers({ getPrisma }) {
     }
   }
 
-  // Consulter un personnage.
+  // Consulter un personnage d'un univers accessible.
   async function consulterPersonnage(req, res, next) {
     try {
       const idPersonnage = identifiantValide(
@@ -568,23 +586,31 @@ export function createPersonnagesHandlers({ getPrisma }) {
       const personnage = await prisma.personnage.findFirst({
         where: {
           id_pers: idPersonnage,
+
           univers: {
             is: {
-              id_user: req.session.userId,
-              date_archivage: null
+              date_archivage: null,
+
+              OR: [
+                { id_user: req.session.userId },
+                { est_public: true }
+              ]
             }
           }
         },
+
         select: {
           id_pers: true,
           id_univers: true,
           nom_pers: true,
           desc_pers: true,
           hist_pers: true,
+
           univers: {
             select: {
               id_univers: true,
-              nom_univers: true
+              nom_univers: true,
+              id_user: true
             }
           }
         }
@@ -596,7 +622,21 @@ export function createPersonnagesHandlers({ getPrisma }) {
         });
       }
 
-      return res.status(200).json({ personnage });
+      // Déterminer la propriété sans exposer
+      // inutilement l'identifiant du propriétaire.
+      const {
+        id_user,
+        ...informationsUnivers
+      } = personnage.univers;
+
+      return res.status(200).json({
+        personnage: {
+          ...personnage,
+          univers: informationsUnivers,
+          est_proprietaire:
+            id_user === req.session.userId
+        }
+      });
 
     } catch (error) {
       next(error);

@@ -5,7 +5,10 @@ import { listerPersonnages } from "../services/personnages.js";
 
 const NOMBRE_APERCU = 3;
 
-export default function ListePersonnages({ idUnivers }) {
+export default function ListePersonnages({
+  idUnivers,
+  lectureSeule = false
+}) {
   const [personnages, setPersonnages] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
@@ -23,10 +26,12 @@ export default function ListePersonnages({ idUnivers }) {
         if (actif) {
           setPersonnages(donnees.personnages);
         }
+
       } catch (error) {
         if (actif) {
           setErreur(error.message);
         }
+
       } finally {
         if (actif) {
           setChargement(false);
@@ -50,11 +55,27 @@ export default function ListePersonnages({ idUnivers }) {
   }
 
   const nombrePersonnages = personnages.length;
-  const personnagesApercu = personnages.slice(0, NOMBRE_APERCU);
-  const nombreRestants = Math.max(
-    0,
-    nombrePersonnages - NOMBRE_APERCU
-  );
+
+  // Masquer la section lorsqu'aucun personnage n'existe.
+  if (nombrePersonnages === 0) {
+    if (lectureSeule) return null;
+
+    return (
+      <div className="apercu-actions">
+        <Link to={`/personnages/creer?univers=${idUnivers}`}>
+          Ajouter un personnage
+        </Link>
+      </div>
+    );
+  }
+
+  // Afficher tous les personnages aux visiteurs.
+  const personnagesApercu = lectureSeule
+    ? personnages
+    : personnages.slice(0, NOMBRE_APERCU);
+
+  const nombreRestants =
+    nombrePersonnages - personnagesApercu.length;
 
   return (
     <section
@@ -70,39 +91,36 @@ export default function ListePersonnages({ idUnivers }) {
         </span>
       </div>
 
-      {nombrePersonnages === 0 ? (
-        <p>Aucun personnage dans cet univers.</p>
-      ) : (
-        <>
-          <ul className="apercu-liste">
-            {personnagesApercu.map((personnage) => (
-              <li key={personnage.id_pers}>
-                <Link to={`/personnages/${personnage.id_pers}`}>
-                  {personnage.nom_pers}
-                </Link>
-              </li>
-            ))}
-          </ul>
+      <ul className="apercu-liste">
+        {personnagesApercu.map((personnage) => (
+          <li key={personnage.id_pers}>
+            <Link to={`/personnages/${personnage.id_pers}`}>
+              {personnage.nom_pers}
+            </Link>
+          </li>
+        ))}
+      </ul>
 
-          {nombreRestants > 0 && (
-            <p className="apercu-restants">
-              Et {nombreRestants} autre
-              {nombreRestants > 1 ? "s" : ""} personnage
-              {nombreRestants > 1 ? "s" : ""}...
-            </p>
-          )}
-        </>
+      {nombreRestants > 0 && (
+        <p className="apercu-restants">
+          Et {nombreRestants} autre
+          {nombreRestants > 1 ? "s" : ""} personnage
+          {nombreRestants > 1 ? "s" : ""}...
+        </p>
       )}
 
-      <div className="apercu-actions">
-        <Link to={`/personnages?univers=${idUnivers}`}>
-          Voir mes personnages
-        </Link>
+      {/* Actions réservées au propriétaire. */}
+      {!lectureSeule && (
+        <div className="apercu-actions">
+          <Link to={`/personnages?univers=${idUnivers}`}>
+            Voir mes personnages
+          </Link>
 
-        <Link to={`/personnages/creer?univers=${idUnivers}`}>
-          Ajouter un personnage
-        </Link>
-      </div>
+          <Link to={`/personnages/creer?univers=${idUnivers}`}>
+            Ajouter un personnage
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

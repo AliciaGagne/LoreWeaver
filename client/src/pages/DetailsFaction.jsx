@@ -25,9 +25,10 @@ export default function DetailsFaction() {
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
-  // Personnages associés à la faction.
+  // Personnages associés.
   const [associations, setAssociations] = useState([]);
-  const [chargementMembres, setChargementMembres] = useState(true);
+  const [chargementMembres, setChargementMembres] =
+    useState(true);
   const [erreurMembres, setErreurMembres] = useState("");
 
   // Suppression de la faction.
@@ -35,7 +36,10 @@ export default function DetailsFaction() {
   const [erreurSuppression, setErreurSuppression] =
     useState("");
 
-  // Charger les informations de la faction et ses membres.
+  const estProprietaire =
+    faction?.est_proprietaire === true;
+
+  // Charger la faction et ses membres.
   useEffect(() => {
     if (chargementAuth) return;
 
@@ -55,6 +59,7 @@ export default function DetailsFaction() {
 
       setErreur("");
       setErreurMembres("");
+      setErreurSuppression("");
 
       setFaction(null);
       setAssociations([]);
@@ -64,11 +69,16 @@ export default function DetailsFaction() {
 
         if (!actif) return;
 
+        if (!donnees.faction) {
+          throw new Error("Faction introuvable.");
+        }
+
         setFaction(donnees.faction);
 
       } catch (error) {
         if (actif) {
           setErreur(error.message);
+          setChargementMembres(false);
         }
 
         return;
@@ -79,9 +89,15 @@ export default function DetailsFaction() {
         }
       }
 
-      // Charger les membres seulement si la faction existe.
+      // Charger les membres de la faction.
       try {
         const donnees = await listerMembresFaction(idFaction);
+
+        if (!Array.isArray(donnees.associations)) {
+          throw new Error(
+            "Format de la liste des associations inattendu."
+          );
+        }
 
         if (actif) {
           setAssociations(donnees.associations);
@@ -106,9 +122,11 @@ export default function DetailsFaction() {
     };
   }, [idFaction, utilisateur, chargementAuth]);
 
-  // Supprimer définitivement la faction après confirmation.
+  // Supprimer la faction après confirmation.
   async function gererSuppression() {
-    if (suppression || !faction) return;
+    if (suppression || !faction || !estProprietaire) {
+      return;
+    }
 
     const confirmation = window.confirm(
       `Êtes-vous certain de vouloir supprimer la faction "${faction.nom_faction}" ?\n\n` +
@@ -137,7 +155,6 @@ export default function DetailsFaction() {
     }
   }
 
-  // Attendre la vérification de la session.
   if (chargementAuth) {
     return (
       <main>
@@ -146,14 +163,15 @@ export default function DetailsFaction() {
     );
   }
 
-  // Refuser l'accès aux utilisateurs non connectés.
   if (!utilisateur) {
     return (
       <main>
         <h2>Accès réservé</h2>
+
         <p>
           Vous devez être connecté pour consulter cette faction.
         </p>
+
         <Link to="/connexion">Se connecter</Link>
       </main>
     );
@@ -162,9 +180,15 @@ export default function DetailsFaction() {
   return (
     <main>
       <p>
-        <Link to="/factions">
-          Retour à mes factions
-        </Link>
+        {faction && !estProprietaire ? (
+          <Link to={`/univers/${faction.id_univers}`}>
+            Retour à l'univers
+          </Link>
+        ) : (
+          <Link to="/factions">
+            Retour à mes factions
+          </Link>
+        )}
       </p>
 
       {chargement && (
@@ -172,118 +196,117 @@ export default function DetailsFaction() {
       )}
 
       {erreur && (
-        <p role="alert">
-          Erreur : {erreur}
-        </p>
-      )}
-
-      {!chargement && !erreur && !faction && (
-        <p>Faction introuvable.</p>
+        <p role="alert">Erreur : {erreur}</p>
       )}
 
       {!chargement && !erreur && faction && (
         <article>
           <h1>{faction.nom_faction}</h1>
 
-          <p>
-            <Link to={`/factions/${faction.id_faction}/modifier`}>
-              Modifier la faction
-            </Link>
-          </p>
+          {estProprietaire && (
+            <p>
+              <Link
+                to={`/factions/${faction.id_faction}/modifier`}
+              >
+                Modifier la faction
+              </Link>
+            </p>
+          )}
 
           <p>
             <strong>Univers :</strong>{" "}
+
             <Link to={`/univers/${faction.id_univers}`}>
               {faction.univers.nom_univers}
             </Link>
           </p>
 
+          {/* Description toujours affichée. */}
           <section>
             <h2>Description</h2>
+
             <p>
-              {faction.desc_faction ||
+              {faction.desc_faction?.trim() ||
                 "Aucune description pour cette faction."}
             </p>
           </section>
 
-          {faction.hist_faction && (
+          {/* Histoire facultative. */}
+          {faction.hist_faction?.trim() && (
             <section>
               <h2>Histoire de la faction</h2>
               <p>{faction.hist_faction}</p>
             </section>
           )}
 
-          <section>
-            <h2>Personnages associés</h2>
+          {/* Chargement des membres. */}
+          {chargementMembres && (
+            <p>Chargement des personnages...</p>
+          )}
 
-            {chargementMembres && (
-              <p>Chargement des personnages...</p>
+          {erreurMembres && (
+            <p role="alert">
+              Erreur lors du chargement des personnages :
+              {" "}
+              {erreurMembres}
+            </p>
+          )}
+
+          {/* Afficher les membres seulement s'ils existent. */}
+          {!chargementMembres &&
+            !erreurMembres &&
+            associations.length > 0 && (
+              <section>
+                <h2>Personnages associés</h2>
+
+                <ul className="liste-elements">
+                  {associations.map((association) => (
+                    <li
+                      key={association.id_pers}
+                      className="carte-element"
+                    >
+                      <h3>
+                        <Link
+                          to={`/personnages/${association.id_pers}`}
+                        >
+                          {association.personnage.nom_pers}
+                        </Link>
+                      </h3>
+
+                      {association.role_faction?.trim() && (
+                        <p>
+                          <strong>Rôle :</strong>{" "}
+                          {association.role_faction}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
-            {erreurMembres && (
-              <p role="alert">
-                Erreur lors du chargement des personnages :
-                {" "}
-                {erreurMembres}
-              </p>
-            )}
+          {/* Suppression réservée au propriétaire. */}
+          {estProprietaire && (
+            <section>
+              {erreurSuppression && (
+                <p role="alert">
+                  Erreur lors de la suppression :
+                  {" "}
+                  {erreurSuppression}
+                </p>
+              )}
 
-            {!chargementMembres && !erreurMembres && (
-              <>
-                {associations.length === 0 ? (
-                  <p>
-                    Aucun personnage associé à cette faction.
-                  </p>
-                ) : (
-                  <ul className="liste-elements">
-                    {associations.map((association) => (
-                      <li
-                        key={association.id_pers}
-                        className="carte-element"
-                      >
-                        <h3>
-                          <Link
-                            to={`/personnages/${association.id_pers}`}
-                          >
-                            {association.personnage.nom_pers}
-                          </Link>
-                        </h3>
-
-                        {association.role_faction && (
-                          <p>
-                            <strong>Rôle :</strong>{" "}
-                            {association.role_faction}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </section>
-
-          <section>
-            <h2>Suppression</h2>
-
-            {erreurSuppression && (
-              <p role="alert">
-                Erreur lors de la suppression :
-                {" "}
-                {erreurSuppression}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={gererSuppression}
-              disabled={suppression}
-            >
-              {suppression
-                ? "Suppression en cours..."
-                : "Supprimer cette faction"}
-            </button>
-          </section>
+              <button
+                type="button"
+                onClick={gererSuppression}
+                disabled={suppression}
+              >
+                {suppression
+                  ? "Suppression en cours..."
+                  : "Supprimer cette faction"}
+              </button>
+            </section>
+          )}
         </article>
       )}
     </main>
